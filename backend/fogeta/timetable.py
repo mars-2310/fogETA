@@ -60,7 +60,13 @@ def haversine_km(lat1, lon1, lat2, lon2):
 
 
 def load_train(number: str, data_dir: Path = DATA_DIR) -> Train:
-    raw = json.loads((data_dir / f"{number}.json").read_text())
+    return train_from_data(json.loads((data_dir / f"{number}.json").read_text()))
+
+
+def train_from_data(raw: dict) -> Train:
+    """Build a Train from a route file's contents (see scripts/fetch_timetables.py)."""
+    if len(raw.get("points") or []) < 2:
+        raise ValueError(f"{raw.get('number')} has no usable route")
     pts: list[Point] = []
     km = 0.0
     for i, r in enumerate(raw["points"]):

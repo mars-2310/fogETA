@@ -15,11 +15,16 @@ from datetime import datetime
 from strands import Agent, tool
 from strands.models import BedrockModel
 
-from .cache import DynamoCachedOpenMeteo, MetarStore
-from .service import IST, BadRequest, corrected, list_trains, run_prediction
+from fogeta.railradar import RailRadar, key_from_env
+
+from .cache import DynamoCachedOpenMeteo, MetarStore, RailRadarStore
+from .service import IST, BadRequest, Unavailable, corrected, list_trains, run_prediction, search_trains, set_railradar
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
+
+if key_from_env():
+    set_railradar(RailRadar(key_from_env(), RailRadarStore()))
 
 MAX_QUESTION_CHARS = 1000
 MAX_HISTORY = 10
@@ -30,15 +35,16 @@ def _short(iso: str) -> str:
 
 
 @tool
-def find_trains(query: str = "") -> list[dict]:
-    """Find covered trains by number, name or station (code or name). Returns each
-    train's number, name, origin, destination, departure time and its stops with
-    station codes. Use it to turn a station name like "Kanpur" into its code.
+def find_trains(query: str = "") -> dict:
+    """Find trains by number, name or station. Returns the trains FogETA has full timetables
+    for that match (number, name, origin, destination, departure, stops with station codes),
+    plus `other_trains`: any train in India matching by number or name (number, name, end
+    station codes); predict_delay works for those too. Use it to turn "Kanpur" into a code.
 
     Args:
-        query: text to search for, e.g. "12301", "rajdhani", "Kanpur", "CNB". Empty lists all.
+        query: text to search for, e.g. "12301", "rajdhani", "vande bharat", "Kanpur", "CNB".
     """
-    return list_trains(query)
+    return {"trains": list_trains(query), "other_trains": search_trains(query, limit=15) if query else []}
 
 
 @tool
@@ -60,7 +66,7 @@ def predict_delay(train_number: str, date: str = "", current_station: str = "",
     try:
         out = run_prediction(corrected(DynamoCachedOpenMeteo(), MetarStore()), train_number, date or None,
                              current_station or None, late_minutes)
-    except BadRequest as e:
+    except (BadRequest, Unavailable) as e:
         return {"error": str(e)}
     return {
         "train": out["train"], "mode": out["mode"], "summary": out["summary"]["headline"],

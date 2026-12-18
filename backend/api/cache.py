@@ -6,6 +6,7 @@ treated as fresh for an hour and expire from the table (TTL) after six.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import time
@@ -83,3 +84,32 @@ class MetarStore:
         now = int(time.time())
         self.table.put_item(Item={"cell": self.KEY, "fetched_at": now, "expires_at": now + TTL_S,
                                   "series": stations_to_json(stations)})
+
+
+class RailRadarStore:
+    """RailRadar data (train list, stations, schedules, route searches) in the forecast table,
+    gzipped, so every Lambda instance shares what any of them fetched. Items never expire by
+    TTL; the client decides what's stale and refetches."""
+    INDEX = "rr:index"  # string set of train numbers whose schedules are stored
+
+    def __init__(self, table_name: str | None = None):
+        self.table = boto3.resource("dynamodb").Table(table_name or os.environ["FORECAST_TABLE"])
+
+    def get(self, key: str):
+        item = self.table.get_item(Key={"cell": f"rr:{key}"}).get("Item")
+        if not item:
+            return None
+        raw = item["data"]
+        raw = raw.value if hasattr(raw, "value") else bytes(raw)  # boto3 Binary
+        return float(item["fetched_at"]), json.loads(gzip.decompress(raw))
+
+    def put(self, key: str, data) -> None:
+        self.table.put_item(Item={"cell": f"rr:{key}", "fetched_at": int(time.time()),
+                                  "data": gzip.compress(json.dumps(data).encode())})
+        if key.startswith("train:"):
+            self.table.update_item(Key={"cell": self.INDEX}, UpdateExpression="ADD numbers :n",
+                                   ExpressionAttributeValues={":n": {key.split(":", 1)[1]}})
+
+    def saved_trains(self) -> list[str]:
+        item = self.table.get_item(Key={"cell": self.INDEX}).get("Item")
+        return sorted(item["numbers"]) if item else []

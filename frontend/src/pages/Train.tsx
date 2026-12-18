@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type Prediction, type PredictedStop, type TrainSummary } from "../api";
+import { CountUp, RouteMap, VisibilityMeter, visFraction, visibilityLabel } from "../components/graphics";
 import { Delay, ErrorNote, Loading, ObservedNote, Page, ScenarioNote } from "../components/ui";
 import { dayKey, dayLabel, delayText, duration, hhmm, istDate, isLate, parseIST, relativeDay } from "../time";
 
@@ -42,12 +43,18 @@ export default function Train() {
   const { number = "" } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [trains, setTrains] = useState<TrainSummary[] | null>(null);
+  const [train, setTrain] = useState<TrainSummary | null>(null);
+  const [trainError, setTrainError] = useState("");
   const [pred, setPred] = useState<Prediction | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => { api.trains().then(setTrains).catch((e: Error) => setError(e.message)); }, []);
-  const train = trains?.find((t) => t.number === number);
+  // Any train in India: the server fetches its timetable the first time anyone opens it.
+  useEffect(() => {
+    let live = true;
+    setTrain(null); setTrainError("");
+    api.train(number).then((t) => live && setTrain(t)).catch((e: Error) => live && setTrainError(e.message));
+    return () => { live = false; };
+  }, [number]);
 
   const date = params.get("date") ?? (train ? defaultRunDate(train) : "");
   const at = params.get("at") ?? "";
@@ -71,56 +78,68 @@ export default function Train() {
     return `/train/${number}?${p}`;
   };
 
-  if (trains && !train) {
+  if (trainError || !train) {
     return (
-      <Page board={<h1 className="board-title">Train {number}</h1>}>
-        <Link className="back" to="/">All trains</Link>
-        <ErrorNote>FogETA doesn't cover train {number} yet. Pick one from the list of covered trains.</ErrorNote>
+      <Page density={0.4} hero={<>
+        <Link className="back" to="/"><span aria-hidden="true">←</span> All trains</Link>
+        <div className="hero-train"><span className="plate big">{number}</span></div>
+      </>}>
+        <div className="panel rise">
+          {trainError ? <ErrorNote>{trainError}</ErrorNote> : <Loading>Loading the timetable…</Loading>}
+        </div>
       </Page>
     );
   }
 
   const stops = pred?.stops ?? [];
   const target = stops.find((s) => s.code === to) ?? stops[stops.length - 1];
+  const worstVis = Math.min(Infinity, ...(pred?.sections ?? []).filter((x) => x.added_min >= 5 && x.worst_visibility_m !== null).map((x) => x.worst_visibility_m!));
+  const density = pred ? (Number.isFinite(worstVis) ? 0.45 + 0.55 * (1 - visFraction(worstVis)) : 0.2) : 0.5;
 
-  const board = (
+  const hero = (
     <>
-      <span className="board-number">{number}</span>
-      <h1 className="board-train">{train?.name ?? "\u00a0"}</h1>
+      <Link className="back" to={from && to ? `/journey?from=${from}&to=${to}&date=${istDate(0)}` : "/"}>
+        <span aria-hidden="true">←</span> {from && to ? "Back to trains on this route" : "All trains"}
+      </Link>
+      <div className="hero-train">
+        <span className="plate big">{number}</span>
+        <h1 className="hero-title small">{train?.name ?? "\u00a0"}</h1>
+      </div>
       {target ? (
         <>
-          <p className="board-eta" aria-live="polite">
-            {isLate(target.delay_min.likely) ? `About ${duration(target.delay_min.likely)} late into ${target.name}` : `Likely on time into ${target.name}`}
+          <p className="hero-eta" aria-live="polite">
+            {isLate(target.delay_min.likely)
+              ? <>About <span className="late-glow"><CountUp value={target.delay_min.likely} format={(n) => duration(n)} /></span> late into {target.name}</>
+              : <>Likely <span className="ok-glow">on time</span> into {target.name}</>}
           </p>
-          <p className="board-range">
-            Arriving {hhmm(target.likely)} on {dayLabel(target.likely)} is most likely. It could be anywhere from {hhmm(target.earliest)} to {hhmm(target.latest)}.
+          <p className="hero-sub">
+            Most likely {hhmm(target.likely)} on {dayLabel(target.likely)}. It could be anywhere from {hhmm(target.earliest)} to {hhmm(target.latest)}.
           </p>
         </>
-      ) : <p className="board-eta">{error ? "No forecast right now" : "Forecasting…"}</p>}
+      ) : <p className="hero-eta">{error ? "No forecast right now" : "Reading the fog…"}</p>}
     </>
   );
 
   return (
-    <Page board={board}>
-      <Link className="back" to={from && to ? `/journey?from=${from}&to=${to}&date=${istDate(0)}` : "/"}>
-        {from && to ? "Back to trains on this route" : "All trains"}
-      </Link>
-      {train && (
-        <fieldset className="when runs">
-          <legend>Which run?</legend>
-          {runDates(train).map((d) => {
-            const leaves = parseIST(`${d}T${train.departs}`).getTime();
-            return (
-              <button key={d} type="button" aria-pressed={d === date} onClick={() => navigate(link({ date: d, at: null, late: null }))}>
-                {leaves < Date.now() ? "Left" : "Leaves"} {relativeDay(d)}, {dayLabel(`${d}T${train.departs}`)} {train.departs}
-              </button>
-            );
-          })}
-        </fieldset>
-      )}
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {!error && !pred && <Loading>Working out the fog forecast…</Loading>}
-      {pred && train && <Forecast pred={pred} train={train} from={from} to={to} late={late} link={link} />}
+    <Page hero={hero} density={density}>
+      <div className="panel rise">
+        {train && (
+          <fieldset className="chips runs">
+            <legend>Which run?</legend>
+            {runDates(train).map((d) => {
+              const leaves = parseIST(`${d}T${train.departs}`).getTime();
+              return (
+                <button key={d} type="button" aria-pressed={d === date} onClick={() => navigate(link({ date: d, at: null, late: null }))}>
+                  {leaves < Date.now() ? "Left" : "Leaves"} {relativeDay(d)}<small>{dayLabel(`${d}T${train.departs}`)} {train.departs}</small>
+                </button>
+              );
+            })}
+          </fieldset>
+        )}
+        {error && <ErrorNote>{error}</ErrorNote>}
+        {!error && !pred && <Loading>Working out the fog forecast…</Loading>}
+        {pred && train && <Forecast key={`${date}-${at}-${late}`} pred={pred} train={train} from={from} to={to} late={late} link={link} />}
+      </div>
     </Page>
   );
 }
@@ -155,22 +174,61 @@ function Forecast({ pred, train, from, to, late, link }: {
     now = <><strong>Probably arrived at {last.name}</strong><p>Expected around {hhmm(last.likely)}, {dayLabel(last.likely)}.</p></>;
   }
 
+  const fog = pred.sections.filter((x) => x.added_min >= 5);
+  const fogMin = fog.reduce((n, x) => n + x.added_min, 0);
+  const fogKm = fog.reduce((n, x) => n + x.fog_km, 0);
+  const worst = Math.min(Infinity, ...fog.filter((x) => x.worst_visibility_m !== null).map((x) => x.worst_visibility_m!));
+  const target = stops[toIdx] ?? last;
+
   return (
     <>
       <ScenarioNote source={pred.source} />
-      <ObservedNote reports={pred.observations} />
       {pred.mode === "live" && (
         <div className="live-banner" role="status">
-          <span>Updated from {stops[0].name}, {delayText(Number(late)).toLowerCase()}</span>
+          <span><span className="live-dot" aria-hidden="true" /> Updated from {stops[0].name}, {delayText(Number(late)).toLowerCase()}</span>
           <Link to={link({ at: null, late: null })}>Back to the full forecast</Link>
         </div>
       )}
-      <div className="now" aria-live="polite">{now}</div>
+
+      <ul className="stats">
+        <li className="stat" style={{ ["--i" as string]: "0" }}>
+          <span className="stat-label">Likely delay into {target.code}</span>
+          <span className={isLate(target.delay_min.likely) ? "stat-value late" : "stat-value ok"}>
+            {isLate(target.delay_min.likely) ? <CountUp value={target.delay_min.likely} format={(n) => duration(n)} /> : "On time"}
+          </span>
+          <span className="stat-sub">Range {delayText(target.delay_min.low).toLowerCase()} to {delayText(target.delay_min.high).toLowerCase()}</span>
+        </li>
+        <li className="stat" style={{ ["--i" as string]: "1" }}>
+          <span className="stat-label">Likely arrival</span>
+          <span className="stat-value">{hhmm(target.likely)}</span>
+          <span className="stat-sub">{dayLabel(target.likely)} · timetable {hhmm(target.scheduled)}</span>
+        </li>
+        <li className="stat" style={{ ["--i" as string]: "2" }}>
+          <span className="stat-label">Fog on the way</span>
+          <span className="stat-value">{fog.length ? <><CountUp value={fogKm} /> km</> : "None"}</span>
+          <span className="stat-sub">{fog.length ? `${fog.length} stretch${fog.length > 1 ? "es" : ""}, adding ${duration(fogMin)}` : "No fog slowdowns expected"}</span>
+        </li>
+        <li className="stat" style={{ ["--i" as string]: "3" }}>
+          <span className="stat-label">Worst visibility</span>
+          {Number.isFinite(worst) ? (
+            <>
+              <span className="stat-value"><CountUp value={worst} /> m</span>
+              <VisibilityMeter meters={worst} />
+            </>
+          ) : <><span className="stat-value ok">Clear</span><span className="stat-sub">Good enough for full speed</span></>}
+        </li>
+      </ul>
+
+      <div className="now" aria-live="polite"><span className={`now-icon ${pos.state}`} aria-hidden="true" /><div>{now}</div></div>
+
+      {pred.path?.length > 1 && <RouteMap path={pred.path} stops={stops} sections={pred.sections} from={from} to={to} />}
+
+      <ObservedNote reports={pred.observations} />
       {fromIdx >= 0 && toIdx >= 0 && (
         <p className="your-trip">Your trip: {stops[fromIdx].name} to {stops[toIdx].name}. Other stops are dimmed.</p>
       )}
 
-      <h2 className="sr-only">Stops</h2>
+      <h2 className="section-h">Stop by stop</h2>
       <ol className="timeline">
         {stops.map((s, i) => {
           const showDay = i === 0 || dayKey(s.likely) !== dayKey(stops[i - 1].likely);
@@ -180,11 +238,11 @@ function Forecast({ pred, train, from, to, late, link }: {
           const cls = ["stop", passed && "passed", !onJourney(i) && "off-trip", (i === fromIdx || i === toIdx) && "trip-end"].filter(Boolean).join(" ");
           return (
             <Fragment key={s.code}>
-              <li className={cls}>
+              <li className={cls} style={{ ["--i" as string]: String(Math.min(i, 16)) }}>
                 <div className="stop-time">
                   {showDay && <span className="day">{dayLabel(s.likely)}</span>}
                   <span className="pred">{hhmm(s.likely)}</span>
-                  <span className="sched">Sched {hhmm(s.scheduled)}</span>
+                  <span className="sched">Timetable {hhmm(s.scheduled)}</span>
                 </div>
                 <div className="stop-rail"><span className="stop-dot" aria-hidden="true" /></div>
                 <div className="stop-body">
@@ -201,17 +259,23 @@ function Forecast({ pred, train, from, to, late, link }: {
               </li>
               {pos.state === "between" && pos.i === i && (
                 <li className="here">
-                  <span /><span className="here-mark" aria-hidden="true" /><span className="here-label">Train is probably here</span>
+                  <span />
+                  <span className="here-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 11h14M8 17l-2 4M16 17l2 4" /></svg>
+                  </span>
+                  <span className="here-label">Train is probably here <small>estimate, not live tracking</small></span>
                 </li>
               )}
               {sec && sec.added_min >= 5 && sec.fog_start && sec.fog_end && (
                 // Fog before your boarding stop stays bright: it's what makes your train late.
                 <li className={`fog${sec.added_min < 20 ? " minor" : ""}${toIdx >= 0 && i >= toIdx ? " off-trip" : ""}`}>
                   <span />
-                  <span className="fog-rail" aria-hidden="true" />
+                  <span className="fog-rail" aria-hidden="true"><i /><i /><i /></span>
                   <div className="fog-body">
+                    <span className="fog-tag">{sec.worst_visibility_m !== null ? visibilityLabel(sec.worst_visibility_m) : "Fog"}</span>
                     <strong>Fog adds {duration(sec.added_min)} here</strong>
                     <p>About {sec.fog_km} km in fog between {hhmm(sec.fog_start)} and {hhmm(sec.fog_end)}, with visibility down to {sec.worst_visibility_m} m.</p>
+                    {sec.worst_visibility_m !== null && <VisibilityMeter meters={sec.worst_visibility_m} />}
                   </div>
                 </li>
               )}
@@ -237,7 +301,7 @@ function Forecast({ pred, train, from, to, late, link }: {
             <label htmlFor="late">Minutes late</label>
             <input id="late" type="number" inputMode="numeric" min={0} max={1440} step={1} required value={mins} onChange={(e) => setMins(e.target.value)} />
           </div>
-          <button className="btn" type="submit">Update forecast</button>
+          <button className="btn btn-glow" type="submit">Update forecast</button>
         </form>
       </section>
     </>

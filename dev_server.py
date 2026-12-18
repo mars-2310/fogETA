@@ -23,7 +23,9 @@ ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "frontend" / "dist"
 sys.path.insert(0, str(ROOT / "backend"))
 
-from api.service import BadRequest, corrected, journey, list_stations, list_trains, run_prediction  # noqa: E402
+from api.service import (BadRequest, Unavailable, corrected, journey, list_stations, list_trains,  # noqa: E402
+                         run_prediction, search_trains, set_railradar)
+from fogeta.railradar import LocalStore, RailRadar, key_from_env  # noqa: E402
 from fogeta.forecast import FogNightScenario, OpenMeteoProvider  # noqa: E402
 from fogeta.observed import shared_stations  # noqa: E402
 
@@ -66,7 +68,9 @@ class Handler(SimpleHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         try:
             if url.path == "/api/trains":
-                return self._json(200, {"trains": list_trains(q.get("q", ""))})
+                return self._json(200, {"trains": list_trains(q.get("q", ""), q.get("number"))})
+            if url.path == "/api/trains/search":
+                return self._json(200, {"trains": search_trains(q.get("q", ""))})
             if url.path == "/api/stations":
                 return self._json(200, {"stations": list_stations(q.get("q", ""))})
             if url.path == "/api/predict":
@@ -81,6 +85,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(404, {"error": "Unknown API path"})
         except BadRequest as e:
             return self._json(400, {"error": str(e)})
+        except Unavailable as e:
+            return self._json(503, {"error": str(e)})
         except (urllib.error.URLError, TimeoutError) as e:
             return self._json(502, {"error": f"Weather forecast unavailable right now: {e}"})
 
@@ -104,12 +110,16 @@ def main():
     a = ap.parse_args()
     Handler.scenario = a.scenario_fog
     Handler.forecast = SharedForecast()
+    key = key_from_env(ROOT)
+    if key:
+        set_railradar(RailRadar(key, LocalStore(ROOT / ".cache" / "railradar" / "store")))
     if not a.scenario_fog:
         shared_stations(wait=False)  # start fetching airport reports now, in the background
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(DIST)))
     mode = "test fog night" if a.scenario_fog else "Open-Meteo forecast + live airport reports"
     app = f"app at http://localhost:{a.port}" if DIST.exists() else "run `bun run dev` in frontend/ for the app"
-    print(f"FogETA API on http://localhost:{a.port}/api ({mode}); {app}. Ctrl+C to stop.")
+    trains = "every train via RailRadar" if key else "bundled trains only (no RAILRADAR_API_KEY)"
+    print(f"FogETA API on http://localhost:{a.port}/api ({mode}; {trains}); {app}. Ctrl+C to stop.")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

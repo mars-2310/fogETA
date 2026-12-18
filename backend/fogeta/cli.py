@@ -39,11 +39,17 @@ def iso(t: datetime | None) -> str | None:
 
 def to_json(pred, start):
     lk = pred.runs["likely"]
+    pts = pred.train.points
+    at = {p.code: p for p in pts}
+    i0 = next(i for i, p in enumerate(pts) if p.code == lk.stops[0].code)
     return {
         "train": {"number": pred.train.number, "name": pred.train.name},
         "service_start": iso(start),
+        # The track from the first stop shown, for drawing the route: [lat, lon, km from that stop]
+        "path": [[round(p.lat, 3), round(p.lon, 3), round(p.km - pts[i0].km, 1)] for p in pts[i0:]],
         "stops": [{
             "code": s.code, "name": s.name,
+            "lat": round(at[s.code].lat, 3), "lon": round(at[s.code].lon, 3), "km": round(at[s.code].km - pts[i0].km, 1),
             "scheduled": iso(s.scheduled),
             "likely": iso(s.predicted),
             "earliest": iso(o.predicted),

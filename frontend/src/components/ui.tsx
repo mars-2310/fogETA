@@ -1,30 +1,46 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { api, type AirportReport, type Station } from "../api";
 import { delayText, isLate } from "../time";
+import { visFraction } from "./graphics";
+import { FogScene, Logo, TrainLoader } from "./scene";
 
-export function Board({ children }: { children?: ReactNode }) {
+export function Header() {
+  const { pathname, search } = useLocation();
+  const journey = pathname === "/journey" || search.includes("tab=journey");
   return (
-    <header className="board">
-      <div className="board-inner">
-        <Link className="brand" to="/">FogETA</Link>
-        {children}
+    <header className="topbar">
+      <div className="topbar-inner">
+        <Link className="brand" to="/" aria-label="FogETA home"><Logo /><span>Fog<b>ETA</b></span></Link>
+        <nav aria-label="Search">
+          <NavLink to="/" className={() => (!journey && pathname === "/" ? "active" : "")} end>Trains</NavLink>
+          <NavLink to="/?tab=journey" className={() => (journey ? "active" : "")}>Journeys</NavLink>
+        </nav>
       </div>
     </header>
   );
 }
 
-export function Page({ board, children }: { board: ReactNode; children: ReactNode }) {
+/** Every page: the top bar, a night-fog hero with the page's headline, then the content. */
+export function Page({ hero, density, children }: { hero: ReactNode; density?: number; children: ReactNode }) {
   return (
     <>
-      <Board>{board}</Board>
+      <Header />
+      <section className="hero">
+        <FogScene density={density} />
+        <div className="hero-inner">{hero}</div>
+      </section>
       <main id="main" tabIndex={-1}>{children}</main>
       <footer className="site-footer">
-        <p>
-          FogETA estimates delays from the timetable and the weather forecast. It models fog slowdowns only,
-          so late incoming trains, congestion and breakdowns can add more. Check NTES before you leave.
-        </p>
-        <p className="credits">Timetables: DataMeet (2016). Weather: Open-Meteo.</p>
+        <div className="footer-inner">
+          <p>
+            FogETA estimates delays from the timetable, the weather forecast and live airport fog readings. It models
+            fog slowdowns only, so late incoming trains, congestion and breakdowns can add more. Check NTES before you leave.
+          </p>
+          <p className="credits">
+            Timetables: RailRadar. Weather: Open-Meteo. Live visibility: Aviation Weather Center (airport METARs).
+          </p>
+        </div>
       </footer>
     </>
   );
@@ -35,33 +51,46 @@ export function Delay({ min }: { min: number }) {
 }
 
 export function ErrorNote({ children }: { children: ReactNode }) {
-  return <div className="error" role="alert">{children}</div>;
+  return <div className="callout error" role="alert"><span className="callout-icon" aria-hidden="true">!</span><div>{children}</div></div>;
 }
 
-export function Loading({ children }: { children: ReactNode }) {
-  return <p className="loading" role="status">{children}</p>;
+export function Loading({ children }: { children: string }) {
+  return <TrainLoader label={children} />;
 }
 
 export function ScenarioNote({ source }: { source?: string }) {
   if (source !== "scenario") return null;
-  return <div className="note" role="note">Test mode: this uses a made-up dense-fog night, not the real forecast.</div>;
+  return (
+    <div className="callout note" role="note">
+      <span className="callout-icon" aria-hidden="true">i</span>
+      <div><strong>Test mode.</strong> This uses a made-up dense-fog night, not the real forecast.</div>
+    </div>
+  );
 }
+
+const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(m >= 9999 ? 0 : 1)} km` : `${m} m`);
 
 /** Which live airport readings corrected this forecast, lowest visibility first. */
 export function ObservedNote({ reports }: { reports?: AirportReport[] }) {
   if (!reports?.length) return null;
-  const shown = reports.slice(0, 3);
-  const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(m >= 9999 ? 0 : 1)} km` : `${m} m`);
   return (
     <details className="observed">
       <summary>
-        Corrected with live readings from {reports.length} airport{reports.length > 1 ? "s" : ""} near the route.
-        {" "}Lowest now: {shown[0].name.split("/")[0]}, {km(shown[0].visibility_m)}.
+        <span className="live-dot" aria-hidden="true" />
+        <span>
+          <strong>Corrected with live fog readings</strong> from {reports.length} airport{reports.length > 1 ? "s" : ""} near
+          the route. Lowest now: {reports[0].name.split("/")[0]}, {km(reports[0].visibility_m)}.
+        </span>
       </summary>
-      <ul>
-        {reports.map((r) => (
-          <li key={r.icao}>
-            {r.name} at {r.time.slice(11)}: <strong>{km(r.visibility_m)}</strong> measured, forecast said {km(r.forecast_m)}
+      <ul className="airports">
+        {reports.map((r, i) => (
+          <li key={r.icao} style={{ ["--i" as string]: String(i) }}>
+            <span className="ap-name">{r.name.split("/")[0]}<small>{r.icao} at {r.time.slice(11)}</small></span>
+            <span className="ap-bars" aria-hidden="true">
+              <span className="ap-bar measured" style={{ ["--f" as string]: String(visFraction(r.visibility_m)) }} />
+              <span className="ap-bar forecast" style={{ ["--f" as string]: String(visFraction(r.forecast_m)) }} />
+            </span>
+            <span className="ap-vals"><strong>{km(r.visibility_m)}</strong> measured<small>forecast said {km(r.forecast_m)}</small></span>
           </li>
         ))}
       </ul>
@@ -91,6 +120,17 @@ export function StationField({ id, labelText, value, onChange, stations }: {
 }) {
   const listId = useId();
   const [text, setText] = useState("");
+  const [found, setFound] = useState<Station[]>([]);
+
+  // Stations served by saved trains come with the page; any other station in India is searched as you type.
+  useEffect(() => {
+    const q = text.trim();
+    if (q.length < 2 || stations.some((s) => label(s) === text)) return;
+    let live = true;
+    const t = setTimeout(() => { api.searchStations(q).then((r) => live && setFound(r)).catch(() => {}); }, 200);
+    return () => { live = false; clearTimeout(t); };
+  }, [text, stations]);
+  const options = [...stations, ...found.filter((f) => !stations.some((s) => s.code === f.code))];
 
   // Show the chosen station's full name when the code changes from outside (e.g. swap).
   useEffect(() => {
@@ -103,9 +143,9 @@ export function StationField({ id, labelText, value, onChange, stations }: {
   const resolve = (t: string) => {
     const q = t.trim().toLowerCase();
     if (!q) return "";
-    const exact = stations.find((s) => label(s).toLowerCase() === q || s.code.toLowerCase() === q || s.name.toLowerCase() === q);
+    const exact = options.find((s) => label(s).toLowerCase() === q || s.code.toLowerCase() === q || s.name.toLowerCase() === q);
     if (exact) return exact.code;
-    const starts = stations.filter((s) => s.name.toLowerCase().startsWith(q));
+    const starts = options.filter((s) => s.name.toLowerCase().startsWith(q));
     return starts.length === 1 ? starts[0].code : "";
   };
 
@@ -119,10 +159,10 @@ export function StationField({ id, labelText, value, onChange, stations }: {
         placeholder="Station name or code"
         value={text}
         onChange={(e) => { setText(e.target.value); onChange(resolve(e.target.value)); }}
-        onBlur={() => { const c = resolve(text); const s = stations.find((x) => x.code === c); if (s) setText(label(s)); }}
+        onBlur={() => { const c = resolve(text); const s = options.find((x) => x.code === c); if (s) setText(label(s)); }}
       />
       <datalist id={listId}>
-        {stations.map((s) => <option key={s.code} value={label(s)} />)}
+        {options.map((s) => <option key={s.code} value={label(s)} />)}
       </datalist>
     </div>
   );

@@ -26,7 +26,11 @@ export interface StopTimes {
   delay_min: DelayRange;
 }
 
-export interface PredictedStop extends StopTimes, StationRef {}
+export interface PredictedStop extends StopTimes, StationRef {
+  lat: number;
+  lon: number;
+  km: number; // along the track from the first stop shown
+}
 
 export interface FogSection {
   from: string;
@@ -49,6 +53,8 @@ export interface AirportReport {
 export interface Prediction {
   train: { number: string; name: string };
   observations?: AirportReport[];
+  path: [number, number, number][]; // [lat, lon, km] along the track
+  timetable_source?: string;
   mode: "live" | "pre-departure";
   stops: PredictedStop[];
   sections: FogSection[];
@@ -64,12 +70,32 @@ export interface JourneyTrain {
   to: StationRef & StopTimes;
 }
 
+/** A train on the route we don't have the full timetable for yet: timetable times only. */
+export interface JourneyOther {
+  number: string;
+  name: string;
+  date: string; // date it leaves its origin
+  from: StationRef & { scheduled: string };
+  to: StationRef & { scheduled: string };
+}
+
 export interface Journey {
   from: StationRef;
   to: StationRef;
   date: string;
   trains: JourneyTrain[];
+  others?: JourneyOther[];
+  others_note?: string | null;
   source?: "scenario" | "forecast";
+}
+
+/** Any train in India, from the search. `saved`: its full timetable is already loaded. */
+export interface TrainHit {
+  number: string;
+  name: string;
+  from: string; // station code
+  to: string;
+  saved: boolean;
 }
 
 async function get<T>(path: string, params: Record<string, string | number | undefined | null> = {}): Promise<T> {
@@ -95,6 +121,10 @@ export const api = {
     .catch((e) => { trainsPromise = null; throw e; })),
   stations: () => (stationsPromise ??= get<{ stations: Station[] }>("/stations").then((r) => r.stations)
     .catch((e) => { stationsPromise = null; throw e; })),
+  /** One train's summary; fetches its timetable on the server if it's new to FogETA. */
+  train: (number: string) => get<{ trains: TrainSummary[] }>("/trains", { number }).then((r) => r.trains[0]),
+  search: (q: string) => get<{ trains: TrainHit[] }>("/trains/search", { q }).then((r) => r.trains),
+  searchStations: (q: string) => get<{ stations: Station[] }>("/stations", { q }).then((r) => r.stations),
   predict: (p: { train: string; date?: string; at?: string; late?: string }) => get<Prediction>("/predict", p),
   journey: (p: { from: string; to: string; date?: string }) => get<Journey>("/journey", p),
 };

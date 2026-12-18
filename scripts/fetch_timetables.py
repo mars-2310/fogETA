@@ -18,10 +18,12 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+
+from fogeta.railradar import convert  # noqa: E402
 OUT = ROOT / "backend" / "data" / "trains"
 CACHE = ROOT / ".cache" / "railradar"
 API = "https://api.railradar.in/v1/trains/{}"
@@ -50,50 +52,6 @@ def fetch(number: str, key: str) -> dict:
         sys.exit(f"{number}: RailRadar answered {e.code}: {e.read()[:300]!r}")
     print(f"  fetched {number} ({left} requests left this month)")
     return body
-
-
-def minutes(hhmm: str | None, day: int | None) -> int | None:
-    if not hhmm or not day:
-        return None
-    h, m = map(int, hhmm.split(":")[:2])
-    return (day - 1) * 1440 + h * 60 + m
-
-
-def convert(raw: dict) -> tuple[dict, list[str]]:
-    train, route = raw["data"]["train"], raw["data"]["route"]
-    warnings = []
-    first = route[0]
-    t0 = minutes(first["departure"], first["departureDay"])
-    points, last_t = [], 0
-    for i, r in enumerate(route):
-        st = r["station"]
-        if st.get("lat") is None or st.get("lng") is None:
-            warnings.append(f"{st['code']} has no coordinates; skipped")
-            continue
-        arr = minutes(r.get("arrival"), r.get("arrivalDay"))
-        dep = minutes(r.get("departure"), r.get("departureDay"))
-        arr = dep if arr is None else arr
-        dep = arr if dep is None else dep
-        if arr is None:
-            warnings.append(f"{st['code']} has no times; skipped")
-            continue
-        arr, dep = arr - t0, dep - t0
-        if arr < last_t:
-            warnings.append(f"{st['code']} time goes backwards ({arr} < {last_t} min); clamped")
-            arr = last_t
-        dep = max(dep, arr)
-        last_t = dep
-        points.append({
-            "code": st["code"], "name": st["name"], "lat": st["lat"], "lon": st["lng"],
-            "arr": arr, "dep": dep, "km": r.get("distance"),
-            "halt": bool(r.get("isHalt")) or i == 0 or i == len(route) - 1,
-        })
-    return {
-        "number": train["number"], "name": train["name"], "origin_dep": first["departure"],
-        "run_days": train.get("runDays") or [],
-        "source": f"RailRadar API, fetched {date.today().isoformat()}",
-        "points": points,
-    }, warnings
 
 
 def main():

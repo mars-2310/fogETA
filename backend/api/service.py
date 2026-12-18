@@ -8,13 +8,28 @@ from functools import lru_cache
 from fogeta.cli import fmt_delay, to_json
 from fogeta.engine import predict, service_start
 from fogeta.observed import ObservedCorrection, shared_stations
-from fogeta.timetable import DATA_DIR, load_train
+from fogeta import railradar as rr_mod
+from fogeta.timetable import DATA_DIR, load_train, train_from_data
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class BadRequest(ValueError):
     pass
+
+
+class Unavailable(RuntimeError):
+    """A data source we need (RailRadar) can't be reached right now: HTTP 503."""
+
+
+# Every train in India via RailRadar, when a key is configured (see set_railradar).
+# Without it, FogETA covers only the trains bundled in backend/data/trains.
+_rr: rr_mod.RailRadar | None = None
+
+
+def set_railradar(client: rr_mod.RailRadar | None) -> None:
+    global _rr
+    _rr = client
 
 
 def corrected(provider, store=None, wait: bool = True) -> ObservedCorrection:
@@ -26,40 +41,99 @@ def today_ist() -> str:
     return datetime.now(IST).strftime("%Y-%m-%d")
 
 
-@lru_cache(maxsize=None)
+def _bundled() -> set[str]:
+    return {p.stem for p in DATA_DIR.glob("*.json")}
+
+
+@lru_cache(maxsize=2048)
 def _train(number: str):
-    return load_train(number)
+    """A train's route: bundled file, else RailRadar (fetched once, then from the store).
+    Failures aren't cached (lru_cache only keeps return values), so they're retried."""
+    if number in _bundled():
+        return load_train(number)
+    if _rr is None:
+        raise BadRequest(f"Train {number} isn't covered yet. Covered: {', '.join(sorted(_bundled()))}")
+    try:
+        return train_from_data(_rr.train(number))
+    except rr_mod.NotFound:
+        raise BadRequest(f"There's no train {number} in Indian Railways' current list")
+    except rr_mod.Unavailable:
+        raise Unavailable(f"Can't load train {number}'s timetable right now. Try again in a few minutes.")
+    except ValueError:
+        raise BadRequest(f"Train {number}'s timetable has no usable route")
 
 
 def train_numbers() -> list[str]:
-    return sorted(p.stem for p in DATA_DIR.glob("*.json"))
+    """Trains we have full timetables for: bundled, plus any fetched from RailRadar so far."""
+    return sorted(_bundled() | set(_rr.saved_trains() if _rr else []))
 
 
-def list_trains(query: str = "") -> list[dict]:
+def _summary(t) -> dict:
+    stops = t.stops()
+    return {
+        "number": t.number, "name": t.name,
+        "from": {"code": stops[0].code, "name": stops[0].name},
+        "to": {"code": stops[-1].code, "name": stops[-1].name},
+        "departs": t.origin_dep_hhmm,
+        "duration_min": round(stops[-1].sched_arr),
+        "stops": [{"code": s.code, "name": s.name} for s in stops],
+        "run_days": list(t.run_days),
+    }
+
+
+def list_trains(query: str = "", number: str | None = None) -> list[dict]:
+    """Trains with full timetables, optionally filtered. `number` returns just that train,
+    fetching its timetable from RailRadar if we don't have it yet."""
+    if number:
+        return [_summary(get_train(number))]
     q = query.strip().lower()
     out = []
     for n in train_numbers():
         t = _train(n)
-        stops = t.stops()
-        hay = " ".join([t.number, t.name] + [f"{s.code} {s.name}" for s in stops]).lower()
-        if q and q not in hay:
-            continue
-        out.append({
-            "number": t.number, "name": t.name,
-            "from": {"code": stops[0].code, "name": stops[0].name},
-            "to": {"code": stops[-1].code, "name": stops[-1].name},
-            "departs": t.origin_dep_hhmm,
-            "duration_min": round(stops[-1].sched_arr),
-            "stops": [{"code": s.code, "name": s.name} for s in stops],
-            "run_days": list(t.run_days),
-        })
+        hay = " ".join([t.number, t.name] + [f"{s.code} {s.name}" for s in t.stops()]).lower()
+        if not q or q in hay:
+            out.append(_summary(t))
     return out
+
+
+def search_trains(query: str, limit: int = 40) -> list[dict]:
+    """Search every train in India by number, name or end station code.
+    `saved` says whether we already have its full timetable (no RailRadar request to open it)."""
+    q = query.strip().lower()
+    if not q:
+        return []
+    saved = set(train_numbers())
+    rows: list[list[str]] = []
+    if _rr is not None:
+        try:
+            rows = _rr.directory()
+        except (rr_mod.Unavailable, rr_mod.NotFound):
+            rows = []
+    if not rows:  # no directory: search what we have
+        rows = [[t["number"], t["name"], t["from"]["code"], t["to"]["code"]] for t in list_trains()]
+    words = q.split()
+    hits = []
+    for number, name, src, dst in rows:
+        n, nm = number.lower(), name.lower()
+        hay = f"{n} {nm} {src.lower()} {dst.lower()}"
+        if n == q:
+            rank = 0
+        elif n.startswith(q):
+            rank = 1
+        elif all(w in hay for w in words):  # every word somewhere: "delhi varanasi vande"
+            rank = 2 if nm.startswith(words[0]) else 3
+        else:
+            continue
+        hits.append((rank, number not in saved, number, name, src, dst))
+    hits.sort()
+    return [{"number": n, "name": nm, "from": src, "to": dst, "saved": not unsaved}
+            for _, unsaved, n, nm, src, dst in hits[:limit]]
 
 
 def get_train(number: str):
     number = str(number).strip()
-    if not re.fullmatch(r"\d{5}", number) or number not in train_numbers():
-        raise BadRequest(f"Train {number} isn't covered yet. Covered: {', '.join(train_numbers())}")
+    if not re.fullmatch(r"\d{5}", number):
+        raise BadRequest("A train number has five digits, e.g. 12301")
     return _train(number)
 
 
@@ -118,25 +192,60 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
     return out
 
 
-def list_stations(query: str = "") -> list[dict]:
-    """Stations where at least one covered train stops, most-served first."""
-    q = query.strip().lower()
+def _served_stations() -> dict[str, dict]:
     seen: dict[str, dict] = {}
     for n in train_numbers():
         for s in _train(n).stops():
             st = seen.setdefault(s.code, {"code": s.code, "name": s.name, "trains": 0})
             st["trains"] += 1
+    return seen
+
+
+def _all_station_names() -> dict[str, str]:
+    if _rr is None:
+        return {}
+    try:
+        return _rr.stations()
+    except (rr_mod.Unavailable, rr_mod.NotFound):
+        return {}
+
+
+def list_stations(query: str = "", limit: int = 40) -> list[dict]:
+    """Stations, most-served first. Without a query: stations our saved trains stop at.
+    With a query: every station in India that matches (code or name), when RailRadar is set up.
+    `trains` counts saved trains that stop there."""
+    q = query.strip().lower()
+    seen = _served_stations()
+    if q:
+        for code, name in _all_station_names().items():
+            if code.startswith("XX-") or name.lower().endswith((" cabin", " yard", " goods", " siding")):
+                continue  # not passenger stations
+            if code not in seen and (q in code.lower() or q in name.lower()):
+                seen[code] = {"code": code, "name": name, "trains": 0}
     out = [s for s in seen.values() if not q or q in s["code"].lower() or q in s["name"].lower()]
-    return sorted(out, key=lambda s: (-s["trains"], s["name"]))
+    out.sort(key=lambda s: (s["code"].lower() != q, -s["trains"], not s["name"].lower().startswith(q), s["name"]))
+    return out[:limit] if q else out
 
 
 def _stop_view(s: dict) -> dict:
     return {k: s[k] for k in ("scheduled", "likely", "earliest", "latest", "delay_min")}
 
 
+def _at(day, hhmm: str | None, day_no: int | None, base_day_no: int) -> str | None:
+    """ISO time on `day` + (day_no - base_day_no) days."""
+    if not hhmm or not day_no:
+        return None
+    h, m = map(int, hhmm.split(":")[:2])
+    t = datetime(day.year, day.month, day.day, h, m) + timedelta(days=day_no - base_day_no)
+    return t.isoformat(timespec="minutes")
+
+
 def journey(provider, from_code: str, to_code: str, travel_date: str | None = None) -> dict:
-    """Every covered train that stops at from_code and later at to_code, departing
-    from_code on travel_date (IST), with fog-adjusted departure and arrival."""
+    """Trains from from_code to to_code leaving from_code on travel_date (IST).
+
+    `trains`: those we have full timetables for, with fog-adjusted departure and arrival.
+    `others`: further direct trains on the route from RailRadar (1 request per search, cached
+    for a day), with timetable times only; opening one fetches its timetable and forecasts it."""
     from_code, to_code = (from_code or "").strip().upper(), (to_code or "").strip().upper()
     if not from_code or not to_code:
         raise BadRequest("Give both a from and a to station")
@@ -157,7 +266,7 @@ def journey(provider, from_code: str, to_code: str, travel_date: str | None = No
         try:
             out = run_prediction(provider, n, origin_date.isoformat())
         except BadRequest:
-            continue  # run outside the forecast window
+            continue  # not running that day, or outside the forecast window
         by_code = {s["code"]: s for s in out["stops"]}
         a, b = by_code[from_code], by_code[to_code]
         results.append({
@@ -166,10 +275,37 @@ def journey(provider, from_code: str, to_code: str, travel_date: str | None = No
             "to": {"code": to_code, "name": b["name"], **_stop_view(b)},
         })
     results.sort(key=lambda r: r["from"]["likely"])
-    names = {s["code"]: s["name"] for s in list_stations()}
+
+    others, others_note = [], None
+    if _rr is not None:
+        try:
+            have = {r["number"] for r in results}
+            for t in _rr.between(from_code, to_code, travel_date):
+                if t["number"] in have or not t.get("dep") or not t.get("dep_day"):
+                    continue
+                dep = _at(day, t["dep"], t["dep_day"], t["dep_day"])
+                arr = _at(day, t["arr"], t["arr_day"], t["dep_day"])
+                others.append({
+                    "number": t["number"], "name": t["name"],
+                    "date": (day - timedelta(days=t["dep_day"] - 1)).isoformat(),  # when it leaves its origin
+                    "from": {"code": from_code, "name": t.get("from_name") or from_code, "scheduled": dep},
+                    "to": {"code": to_code, "name": t.get("to_name") or to_code, "scheduled": arr},
+                })
+            others.sort(key=lambda r: r["from"]["scheduled"])
+        except rr_mod.NotFound:
+            pass
+        except rr_mod.Unavailable:
+            others_note = "Couldn't load the full list of trains on this route right now."
+
+    names = {code: st["name"] for code, st in _served_stations().items()}
+    for code, name in _all_station_names().items():
+        names.setdefault(code, name)
+    for o in others:
+        names.setdefault(o["from"]["code"], o["from"]["name"])
+        names.setdefault(o["to"]["code"], o["to"]["name"])
     if from_code not in names or to_code not in names:
         missing = from_code if from_code not in names else to_code
-        raise BadRequest(f"No covered train stops at {missing}")
+        raise BadRequest(f"No station with code {missing}" if _rr else f"No covered train stops at {missing}")
     return {"from": {"code": from_code, "name": names[from_code]},
             "to": {"code": to_code, "name": names[to_code]},
-            "date": travel_date, "trains": results}
+            "date": travel_date, "trains": results, "others": others, "others_note": others_note}

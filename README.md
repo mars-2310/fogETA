@@ -104,7 +104,16 @@ since the timetable was published, pass `--dep HH:MM`.
 Shatabdi), 12393/12394 (Sampoorna Kranti), 12397/12398 (Mahabodhi), 12555/12556 (Gorakhdham),
 12559/12560 (Shiv Ganga).
 
-Timetables come from the [RailRadar API](https://railradar.in/docs) (free plan: 500 requests a
+**Every train in India is searchable** when a RailRadar key is set: the search covers all ~13,400
+active trains, and the first time anyone opens a train its timetable is fetched (1 request) and
+saved for 30 days, so everyone after gets it free. Journey search lists every direct train on the
+route (1 request per search, saved for a day): full fog forecasts for saved trains, timetable times
+for the rest. Fetched data stays in `.cache/railradar/store/` locally or DynamoDB on AWS, never in
+the repo (RailRadar's terms allow display, not bulk redistribution). Without a key, only the 20
+trains below are covered. On AWS, pass the key at deploy time:
+`sam deploy --parameter-overrides RailRadarApiKey=rg_...` (stored as a NoEcho parameter).
+
+The 20 bundled timetables come from the [RailRadar API](https://railradar.in/docs) (free plan: 500 requests a
 month; one request per train). Put your key in `.env` (git-ignored) as `RAILRADAR_API_KEY=rg_...`, then:
 
 ```bash
@@ -157,7 +166,7 @@ What gets created (`template.yaml`, AWS SAM):
 
 | Resource | What it does |
 |---|---|
-| HTTP API + `TrainsFunction` | `GET /trains?q=kanpur`: covered trains and their stops |
+| HTTP API + `TrainsFunction` | `GET /trains?q=kanpur`: saved trains; `?number=22436`: any train (fetched if new); `GET /trains/search?q=vande`: every train in India |
 | HTTP API + `PredictFunction` | `GET /predict?train=12301&date=2026-12-19[&at=CNB&late=95]` |
 | HTTP API + `StationsFunction` | `GET /stations?q=kan`: stations covered trains stop at |
 | HTTP API + `JourneyFunction` | `GET /journey?from=CNB&to=NDLS&date=2026-12-19`: every covered train on that route, fog-adjusted |
@@ -207,6 +216,7 @@ backend/fogeta/timetable.py   load a route as time-stamped points
 backend/fogeta/forecast.py    Open-Meteo provider + offline test fog night
 backend/fogeta/engine.py      simulation, scenarios, live updates
 backend/fogeta/observed.py    live airport reports and the forecast correction
+backend/fogeta/railradar.py   every train in India on demand (RailRadar client, cached)
 backend/fogeta/cli.py         command line and JSON output
 backend/api/service.py        input checks + prediction shared by API and agent
 backend/api/http.py           Lambda handlers for /trains and /predict

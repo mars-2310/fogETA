@@ -7,6 +7,11 @@ Parameters:
     Type: String
     Default: global.anthropic.claude-sonnet-4-6
     Description: Bedrock model or inference profile ID for the assistant (enable access to it in the Bedrock console first)
+  RailRadarApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: RailRadar API key (railradar.in). Empty means only the bundled trains are covered.
   BedrockRegion:
     Type: String
     Default: ""
@@ -24,6 +29,7 @@ Globals:
     Environment:
       Variables:
         FORECAST_TABLE: !Ref ForecastTable
+        RAILRADAR_API_KEY: !Ref RailRadarApiKey
 
 Resources:
   ForecastTable:
@@ -52,6 +58,9 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: api.http.trains
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ForecastTable
       Events:
         Trains:
           Type: HttpApi
@@ -59,11 +68,20 @@ Resources:
             ApiId: !Ref Api
             Path: /trains
             Method: GET
+        TrainSearch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /trains/search
+            Method: GET
 
   StationsFunction:
     Type: AWS::Serverless::Function
     Properties:
       Handler: api.http.stations
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ForecastTable
       Events:
         Stations:
           Type: HttpApi
@@ -111,6 +129,7 @@ Resources:
       Environment:
         Variables:
           FORECAST_TABLE: !Ref ForecastTable
+          RAILRADAR_API_KEY: !Ref RailRadarApiKey
           MODEL_ID: !Ref ModelId
           BEDROCK_REGION: !If [UseStackRegion, !Ref AWS::Region, !Ref BedrockRegion]
       FunctionUrlConfig:

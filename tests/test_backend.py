@@ -133,7 +133,7 @@ def test_weather_outage_returns_502(table, monkeypatch):
 
 def test_agent_tools(table, fake_weather):
     found = agent_mod.find_trains(query="Kanpur")
-    assert any(t["number"] == "12301" for t in found)
+    assert any(t["number"] == "12301" for t in found["trains"])
     out = agent_mod.predict_delay(train_number="12301", date=TODAY)
     assert "error" not in out and out["stops"][-1]["code"] == "NDLS" and out["fog_sections"]
     live = agent_mod.predict_delay(train_number="12301", date=TODAY, current_station="CNB", late_minutes=95)
@@ -278,3 +278,94 @@ def test_run_days():
     t = load_train("12301")  # Howrah Rajdhani: not on Sundays
     assert t.runs_on(date(2026, 12, 18)) and not t.runs_on(date(2026, 12, 20))
     assert "RailRadar" in t.source
+
+
+# ---------- every train via RailRadar (faked: no network, no quota) ----------
+
+from api import service  # noqa: E402
+from fogeta import railradar as rr  # noqa: E402
+
+VB = {"success": True, "data": {
+    "train": {"number": "22436", "name": "New Delhi - Varanasi Vande Bharat Express", "runDays": ["mon", "tue", "wed", "fri", "sat", "sun"]},
+    "route": [
+        {"station": {"code": "NDLS", "name": "New Delhi", "lat": 28.642, "lng": 77.220}, "isHalt": True,
+         "arrival": None, "arrivalDay": None, "departure": "06:00", "departureDay": 1, "distance": 0},
+        {"station": {"code": "CNB", "name": "Kanpur Central", "lat": 26.454, "lng": 80.351}, "isHalt": True,
+         "arrival": "10:08", "arrivalDay": 1, "departure": "10:10", "departureDay": 1, "distance": 440},
+        {"station": {"code": "BSB", "name": "Varanasi Jn", "lat": 25.327, "lng": 82.987}, "isHalt": True,
+         "arrival": "14:00", "arrivalDay": 1, "departure": None, "departureDay": None, "distance": 759},
+    ]}}
+
+
+class FakeRailRadar(rr.RailRadar):
+    def __init__(self, tmp_path):
+        super().__init__("test", rr.LocalStore(tmp_path))
+        self.calls = []
+
+    def _request(self, path, params=None):
+        self.calls.append(path)
+        if path == "/v1/lookup/trains/compressed":
+            return {"data": "22436|New Delhi - Varanasi Vande Bharat Express|NDLS|BSB\n12301|Howrah Rajdhani|HWH|NDLS\n"}
+        if path == "/v1/lookup/stations":
+            return {"data": {"NDLS": "New Delhi", "CNB": "Kanpur Central", "BSB": "Varanasi Jn"}}
+        if path == "/v1/trains/22436":
+            return VB
+        if path.startswith("/v1/trains/between/"):
+            return {"data": {"trains": [{"train": {"number": "22436", "name": "Vande Bharat"},
+                                         "from": {"departure": "06:00", "day": 1, "name": "New Delhi"},
+                                         "to": {"arrival": "10:08", "day": 1, "name": "Kanpur Central"}}]}}
+        raise rr.NotFound(path)
+
+
+@pytest.fixture
+def fake_rr(tmp_path):
+    client = FakeRailRadar(tmp_path)
+    service.set_railradar(client)
+    service._train.cache_clear()
+    yield client
+    service.set_railradar(None)
+    service._train.cache_clear()
+
+
+def test_search_every_train(fake_rr):
+    hits = service.search_trains("vande")
+    assert [h["number"] for h in hits] == ["22436"] and not hits[0]["saved"]
+    assert service.search_trains("12301")[0]["saved"]  # bundled
+    service.search_trains("varanasi")
+    assert fake_rr.calls.count("/v1/lookup/trains/compressed") == 1  # list fetched once
+
+
+def test_unknown_train_is_fetched_once_then_saved(fake_rr, table, fake_weather):
+    [t] = service.list_trains(number="22436")
+    assert t["to"]["code"] == "BSB" and "thu" not in t["run_days"]
+    code, body = get(http.predict_handler, train="22436", date=TODAY) if datetime.fromisoformat(TODAY).strftime("%a") != "Thu" \
+        else get(http.predict_handler, train="22436", date=(datetime.fromisoformat(TODAY) + timedelta(days=1)).date().isoformat())
+    assert code == 200, body
+    service._train.cache_clear()
+    service.list_trains(number="22436")
+    assert fake_rr.calls.count("/v1/trains/22436") == 1  # second time from the store
+    assert "22436" in service.train_numbers()
+
+
+def test_train_that_does_not_exist(fake_rr):
+    with pytest.raises(service.BadRequest, match="no train 99999"):
+        service.get_train("99999")
+
+
+def test_railradar_down_is_503(fake_rr, monkeypatch):
+    def down(path, params=None):
+        raise rr.Unavailable("quota used up")
+    monkeypatch.setattr(fake_rr, "_request", down)
+    code, body = get(http.trains, number="22436")
+    assert code == 503 and "right now" in body["error"]
+
+
+def test_journey_lists_other_trains(fake_rr, table, fake_weather):
+    code, body = get(http.journey_handler, **{"from": "NDLS", "to": "CNB", "date": TODAY})
+    assert code == 200, body
+    assert any(o["number"] == "22436" for o in body["others"])
+    assert all(o["number"] not in {t["number"] for t in body["trains"]} for o in body["others"])
+
+
+def test_station_search_covers_all_stations(fake_rr):
+    assert [s["code"] for s in service.list_stations("varanasi")] == ["BSB"]

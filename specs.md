@@ -87,6 +87,7 @@ Each night this weekend, forecast 3–4 trains before departure, record their ac
 |---|---|---|
 | Timetables, station coordinates | RailRadar API (`GET /v1/trains/{number}`), fetched 18 Dec 2026 | Every passing station with times, coordinates, track distance, halts and running days. `scripts/fetch_timetables.py`; 20 requests per refresh of the free 500/month. Replaced DataMeet 2016, which was badly out of date (e.g. 12301 now leaves 16:50, stops at Asansol, reaches NDLS 10:05, runs 6 days a week; ALD→PRYJ, MGS→DDU) |
 | Visibility forecast | Open-Meteo hourly `visibility` | No API key. 0.25° grid cells along the route, fetched in batches of 50, interpolated in time. `past_days=2` so long trains already running are covered |
+| Any other train | RailRadar API on demand | Train list (1 req/week), station list (1 req/week), a train's schedule the first time it's opened (1 req, kept 30 days), trains between stations (1 req per search, kept a day). Shared store: DynamoDB / local files. Free plan 500 req/month; past that, saved trains keep working and new ones show "try later" |
 | Live visibility | Aviation Weather Center METAR API (aviationweather.gov) | Free, no key. ~35 airports in the plains, every 30-60 min. Corrects the forecast near the route (see `observed.py`). Shared in DynamoDB on AWS, refreshed every 15 min |
 | Air quality (not used now) | Open-Meteo air-quality API (CAMS) | From the dropped AQI idea |
 | Live position | Typed in by the user | No scraping. No public NTES or PNR API |
