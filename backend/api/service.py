@@ -1,6 +1,7 @@
 """Shared logic for the HTTP API and the agent tools."""
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -309,3 +310,76 @@ def journey(provider, from_code: str, to_code: str, travel_date: str | None = No
     return {"from": {"code": from_code, "name": names[from_code]},
             "to": {"code": to_code, "name": names[to_code]},
             "date": travel_date, "trains": results, "others": others, "others_note": others_note}
+
+
+MAX_MAP_CELLS = 450
+MAP_STEPS = (0.25, 0.5, 1.0, 2.0, 4.0)  # each divides the next, so cells are shared across zoom levels
+
+
+def _map_step(south, west, north, east) -> float:
+    for step in MAP_STEPS:
+        if ((north - south) / step + 2) * ((east - west) / step + 2) <= MAX_MAP_CELLS:
+            return step
+    return MAP_STEPS[-1]
+
+
+def fog_map(provider, train_number: str | None, start: str, hours, bbox: str | None = None) -> dict:
+    """Hourly visibility over a grid, for the fog heatmap: around a train's route, or over
+    `bbox` ("south,west,north,east", the part of the map being looked at).
+
+    Uses the same (corrected) forecast as the delay prediction, so the map and the numbers
+    agree. The grid step is the finest of MAP_STEPS that keeps it under MAX_MAP_CELLS points
+    (0.25 degrees is the forecast model's own resolution), and the grid snaps to multiples
+    of the step, so panning and zooming reuse forecasts already fetched."""
+    try:
+        t0 = datetime.fromisoformat(start).replace(minute=0, second=0, microsecond=0, tzinfo=None)
+    except (TypeError, ValueError):
+        raise BadRequest("start must be YYYY-MM-DDTHH:MM")
+    now = datetime.now(IST).replace(tzinfo=None)
+    if not now - timedelta(days=2) <= t0 <= now + timedelta(days=3):
+        raise BadRequest("The fog map covers two days ago to three days ahead")
+    try:
+        hours = int(hours)
+    except (TypeError, ValueError):
+        raise BadRequest("hours must be a whole number")
+    if not 1 <= hours <= 48:
+        raise BadRequest("hours must be between 1 and 48")
+
+    if bbox:
+        try:
+            south, west, north, east = (float(x) for x in bbox.split(","))
+        except ValueError:
+            raise BadRequest("bbox must be south,west,north,east in degrees")
+        south, north = max(-60.0, south), min(70.0, north)
+        if not (south < north and west < east and north - south <= 60 and east - west <= 90):
+            raise BadRequest("bbox is empty or too large")
+    elif train_number:
+        train = get_train(train_number)
+        south = min(p.lat for p in train.points) - 1.0
+        north = max(p.lat for p in train.points) + 1.0
+        west = min(p.lon for p in train.points) - 1.0
+        east = max(p.lon for p in train.points) + 1.0
+    else:
+        raise BadRequest("Give a train or a bbox")
+
+    step = _map_step(south, west, north, east)
+    lat0, lon0 = math.floor(south / step) * step, math.floor(west / step) * step
+    ny = int(math.ceil((north - lat0) / step)) + 1
+    nx = int(math.ceil((east - lon0) / step)) + 1
+    cells = [(round(lat0 + j * step, 4), round(lon0 + i * step, 4)) for j in range(ny) for i in range(nx)]
+
+    if hasattr(provider, "prepare_area"):
+        provider.prepare_area(lat0, lon0, lat0 + (ny - 1) * step, lon0 + (nx - 1) * step)
+    base = getattr(provider, "base", provider)
+    if hasattr(base, "prefetch"):
+        base.prefetch(cells)
+    frames = []
+    for h in range(hours):
+        t = t0 + timedelta(hours=h)
+        frames.append([round(min(max(provider.visibility(la, lo, t), 20.0), 20000.0)) for la, lo in cells])
+    return {
+        "lat0": lat0, "lon0": lon0, "step": step, "nx": nx, "ny": ny,
+        "start": t0.isoformat(timespec="minutes"), "hours": hours,
+        "vis": frames,  # [hour][row * nx + col], metres; row 0 is the southern edge
+        "airports": provider.used(since=now - timedelta(hours=3)) if hasattr(provider, "used") else [],
+    }

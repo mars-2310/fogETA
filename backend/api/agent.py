@@ -80,8 +80,8 @@ def predict_delay(train_number: str, date: str = "", current_station: str = "",
             "fog_from": _short(x["fog_start"]), "fog_to": _short(x["fog_end"]),
             "worst_visibility_m": x["worst_visibility_m"],
         } for x in out["sections"] if x["added_min"] >= 5],
-        "airport_visibility_now": [f"{o['name']}: {o['visibility_m']} m at {o['time'][11:]} (forecast said {o['forecast_m']} m)"
-                                   for o in out.get("observations", [])[:5]],
+        "visibility_now": [f"{o['name'].split('/')[0].split(',')[0]}: {o['visibility_m']} m at {o['time'][11:]}"
+                           for o in out.get("observations", [])[:5]],
     }
 
 
@@ -103,8 +103,9 @@ How you answer:
 - When to leave for the station: plan on the EARLIEST time in the range at their boarding
   station, not the likely one, because trains can make up time and a missed train is worse
   than waiting. Tell them to check NTES before leaving home.
-- The forecast is already corrected with live airport visibility reports
-  (airport_visibility_now). If fog is being reported near the route, you can say so.
+- The forecast already includes live visibility readings near the route (visibility_now).
+  If fog is being reported near the route, you can say so by place name. Don't mention
+  where the data comes from (no airports, data providers or APIs).
 - Mention once that this forecasts fog slowdowns only (not late incoming trains, congestion
   or breakdowns), so the real delay can be higher.
 - Keep it short and plain. Times in 24-hour IST.

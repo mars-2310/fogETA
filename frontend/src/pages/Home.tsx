@@ -30,11 +30,11 @@ export default function Home() {
     <Page density={0.7} hero={<>
       <p className="eyebrow"><span className="live-dot" aria-hidden="true" /> Winter fog forecast for north India</p>
       <h1 className="hero-title">How late will the fog<br /><span className="shine">make your train?</span></h1>
-      <p className="hero-sub">Stop-by-stop delay forecasts from the timetable, tonight's weather and live fog readings at airports along the line.</p>
+      <p className="hero-sub">Stop-by-stop delay forecasts from the timetable, tonight's weather and live fog readings along the line.</p>
       <ul className="hero-facts" aria-label="What FogETA covers">
         <li><strong>13,000+</strong> trains searchable</li>
         <li><strong>{counts?.trains ?? "–"}</strong> forecasts ready</li>
-        <li><strong>Live</strong> airport fog readings</li>
+        <li><strong>Live</strong> fog readings</li>
       </ul>
     </>}>
       <div className="panel search-panel rise">

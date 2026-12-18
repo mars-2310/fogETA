@@ -23,8 +23,8 @@ ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "frontend" / "dist"
 sys.path.insert(0, str(ROOT / "backend"))
 
-from api.service import (BadRequest, Unavailable, corrected, journey, list_stations, list_trains,  # noqa: E402
-                         run_prediction, search_trains, set_railradar)
+from api.service import (BadRequest, Unavailable, corrected, fog_map, journey, list_stations,  # noqa: E402
+                         list_trains, run_prediction, search_trains, set_railradar)
 from fogeta.railradar import LocalStore, RailRadar, key_from_env  # noqa: E402
 from fogeta.forecast import FogNightScenario, OpenMeteoProvider  # noqa: E402
 from fogeta.observed import shared_stations  # noqa: E402
@@ -76,6 +76,10 @@ class Handler(SimpleHTTPRequestHandler):
             if url.path == "/api/predict":
                 out = run_prediction(self.provider(), q.get("train", ""), q.get("date"), q.get("at"),
                                      q.get("late", 0), q.get("dep"))
+                out["source"] = "scenario" if self.scenario else "forecast"
+                return self._json(200, out)
+            if url.path == "/api/fogmap":
+                out = fog_map(self.provider(), q.get("train"), q.get("start"), q.get("hours", 24), q.get("bbox"))
                 out["source"] = "scenario" if self.scenario else "forecast"
                 return self._json(200, out)
             if url.path == "/api/journey":

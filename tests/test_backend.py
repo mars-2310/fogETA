@@ -369,3 +369,24 @@ def test_journey_lists_other_trains(fake_rr, table, fake_weather):
 
 def test_station_search_covers_all_stations(fake_rr):
     assert [s["code"] for s in service.list_stations("varanasi")] == ["BSB"]
+
+
+def test_fog_map_grid(table, fake_weather):
+    start = f"{TODAY}T00:00"
+    code, body = get(http.fogmap_handler, train="12301", start=start, hours="6")
+    assert code == 200, body
+    assert body["nx"] * body["ny"] <= service.MAX_MAP_CELLS and len(body["vis"]) == 6
+    assert all(len(f) == body["nx"] * body["ny"] for f in body["vis"])
+    assert min(body["vis"][3]) <= 200  # the fake forecast's 03:00 dense fog shows on the map
+    code, body = get(http.fogmap_handler, train="12301", start=start, hours="99")
+    assert code == 400
+
+
+def test_fog_map_follows_the_view(table, fake_weather):
+    start = f"{TODAY}T00:00"
+    code, wide = get(http.fogmap_handler, bbox="20,75,30,90", start=start, hours="2")
+    assert code == 200, wide
+    code, close = get(http.fogmap_handler, bbox="26,80,27,81", start=start, hours="2")
+    assert code == 200 and close["step"] == 0.25 < wide["step"]  # finer when zoomed in
+    assert close["lat0"] % close["step"] == 0 and close["lon0"] % close["step"] == 0  # snapped: cells reused
+    assert get(http.fogmap_handler, bbox="30,75,20,90", start=start, hours="2")[0] == 400

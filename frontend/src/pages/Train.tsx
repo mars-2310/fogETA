@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type Prediction, type PredictedStop, type TrainSummary } from "../api";
-import { CountUp, RouteMap, VisibilityMeter, visFraction, visibilityLabel } from "../components/graphics";
+import { FogMap } from "../components/FogMap";
+import { CountUp, VisibilityMeter, visFraction, visibilityLabel } from "../components/graphics";
 import { Delay, ErrorNote, Loading, ObservedNote, Page, ScenarioNote } from "../components/ui";
 import { dayKey, dayLabel, delayText, duration, hhmm, istDate, isLate, parseIST, relativeDay } from "../time";
 
@@ -221,7 +222,7 @@ function Forecast({ pred, train, from, to, late, link }: {
 
       <div className="now" aria-live="polite"><span className={`now-icon ${pos.state}`} aria-hidden="true" /><div>{now}</div></div>
 
-      {pred.path?.length > 1 && <RouteMap path={pred.path} stops={stops} sections={pred.sections} from={from} to={to} />}
+      {pred.path?.length > 1 && <FogMap stops={stops} path={pred.path} sections={pred.sections} />}
 
       <ObservedNote reports={pred.observations} />
       {fromIdx >= 0 && toIdx >= 0 && (

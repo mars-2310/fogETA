@@ -38,7 +38,11 @@ export function visibilityLabel(m: number): string {
   if (m < 200) return "Dense fog";
   if (m < 500) return "Fog";
   if (m < 1000) return "Shallow fog";
-  return "Mist";
+  if (m < 2000) return "Mist";
+  if (m < 4000) return "Haze";
+  if (m < 8000) return "Light haze";
+  if (m < 10000) return "Faint haze";
+  return "Clear";
 }
 
 const LO = Math.log10(20);

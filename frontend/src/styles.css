@@ -1367,3 +1367,96 @@ main:focus { outline: none; }
   .hit-route { grid-column: 2; grid-row: 2; white-space: normal; }
   .hit-go { grid-row: 1 / span 2; grid-column: 3; }
 }
+
+/* ---------- Fog map (Leaflet) ---------- */
+
+.fogmap { margin: 0 0 1.25rem; }
+
+.fm-toolbar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.6rem; }
+.chips.small button { padding: 0.35rem 0.8rem; font-size: 0.85rem; }
+
+.fm-wrap { position: relative; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--line); }
+.fm-map { height: clamp(320px, 52vh, 520px); background: #0b1222; }
+
+.fm-overlay {
+  position: absolute; inset: 0; z-index: 500;
+  display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+  color: var(--fog); font-size: 0.92rem;
+  background: rgba(6, 11, 23, 0.45); backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+.spinner.static { position: static; margin: 0; }
+
+.fm-readout {
+  position: absolute; left: 0.6rem; bottom: 0.6rem; z-index: 500;
+  display: flex; flex-direction: column; gap: 0.1rem;
+  max-width: calc(100% - 1.2rem);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.82rem; color: var(--muted);
+  background: rgba(6, 11, 23, 0.82);
+  border: 1px solid var(--line); border-radius: 10px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.fm-readout strong { font: 700 1.2rem/1 var(--display); color: var(--text); }
+.fm-vis { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--text); }
+.fm-vis i { width: 0.7rem; height: 0.7rem; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.3); }
+
+.fm-time { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.7rem; }
+
+.fm-play {
+  flex: none; display: grid; place-items: center;
+  width: 2.6rem; height: 2.6rem;
+  color: var(--board-ink); background: var(--board);
+  border: 0; border-radius: 50%; cursor: pointer;
+  box-shadow: 0 6px 20px -8px rgba(242, 194, 48, 0.8);
+  transition: transform 0.2s var(--ease);
+}
+
+.fm-play:hover:not(:disabled) { transform: scale(1.08); }
+.fm-play:disabled { opacity: 0.4; cursor: default; }
+.fm-play svg { width: 1.2rem; height: 1.2rem; fill: currentColor; }
+
+.fm-time input[type="range"] { flex: 1; accent-color: var(--board); height: 1.6rem; }
+
+.fm-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin-top: 0.6rem; font-size: 0.8rem; color: var(--muted); }
+.fm-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.fm-legend i { width: 1.1rem; height: 0.7rem; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15) inset; }
+.fm-scale { flex-basis: 100%; height: 0.55rem; border-radius: 999px; background: linear-gradient(90deg, rgb(200,30,170), rgb(235,45,75), rgb(255,130,35), rgb(250,205,45), rgb(120,210,90), rgb(45,190,200), rgb(70,135,235), rgb(130,110,220), transparent); box-shadow: 0 0 0 1px var(--line) inset; }
+.fm-legend small { color: var(--faint); }
+.fm-note { flex-basis: 100%; color: var(--faint); }
+
+/* Leaflet, dressed for the night theme */
+.fogmap .leaflet-container { font: 0.8rem var(--body); background: #1e2126; }
+.fogmap .leaflet-bar a { background: rgba(6, 11, 23, 0.85); color: var(--text); border-bottom-color: var(--line); }
+.fogmap .leaflet-bar a:hover { background: var(--surface-solid); }
+.fogmap .leaflet-bar { border: 1px solid var(--line) !important; }
+.fogmap .leaflet-control-attribution { background: rgba(6, 11, 23, 0.7) !important; color: var(--faint); font-size: 0.65rem; }
+.fogmap .leaflet-control-attribution a { color: var(--muted); }
+.fm-fog { image-rendering: auto; }
+.fm-fogline { animation: breathe 3.5s ease-in-out infinite; }
+.fm-tip { background: rgba(6, 11, 23, 0.92); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: none; }
+.fm-tip::before { display: none; }
+.fm-train-icon { background: none; border: 0; }
+.fm-train { position: relative; display: block; width: 30px; height: 30px; }
+.fm-train::after { content: ""; position: absolute; inset: 7px; background: var(--board); border: 3px solid #0b0f18; border-radius: 50%; box-shadow: 0 0 14px rgba(242, 194, 48, 0.95); }
+.fm-train i { position: absolute; inset: 0; border-radius: 50%; background: rgba(242, 194, 48, 0.35); animation: map-ping 2s ease-out infinite; }
+
+@media (max-width: 36rem) {
+  .fm-readout { bottom: auto; top: 0.6rem; left: 3.3rem; max-width: calc(100% - 3.9rem); padding: 0.4rem 0.6rem; }
+  .fm-readout strong { font-size: 1.05rem; }
+}
+
+.fm-loading {
+  position: absolute; top: 0.6rem; right: 0.6rem; z-index: 600;
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.78rem; color: var(--fog);
+  background: rgba(6, 11, 23, 0.85);
+  border: 1px solid var(--line); border-radius: 999px;
+  animation: fade 0.3s var(--ease) both;
+  pointer-events: none;
+}
+.fm-loading .spinner { width: 0.85rem; height: 0.85rem; }

@@ -192,6 +192,15 @@ class ObservedCorrection:
         if hasattr(self.base, "prefetch"):  # forecast at the airports, in one batch
             self.base.prefetch([(s.lat, s.lon) for s in self._near])
 
+    def prepare_area(self, south: float, west: float, north: float, east: float) -> None:
+        """Use the airports in (or within MAX_KM of) a map area, for correcting a fog map of it."""
+        pad_lat = MAX_KM / 111.0
+        pad_lon = MAX_KM / (111.0 * max(0.2, math.cos(math.radians((south + north) / 2))))
+        self._near = [s for s in self.stations
+                      if south - pad_lat <= s.lat <= north + pad_lat and west - pad_lon <= s.lon <= east + pad_lon]
+        if hasattr(self.base, "prefetch"):
+            self.base.prefetch([(s.lat, s.lon) for s in self._near])
+
     def _forecast_at(self, s: Station, t: datetime) -> float:
         key = (s.icao, t)
         if key not in self._fc_cache:
@@ -245,6 +254,7 @@ class ObservedCorrection:
             if since and t < since:
                 continue
             out.append({"icao": s.icao, "name": s.name.split(",")[0], "time": t.isoformat(timespec="minutes"),
+                        "lat": round(s.lat, 3), "lon": round(s.lon, 3),
                         "visibility_m": round(v), "forecast_m": round(min(self._forecast_at(s, t), CLEAR_M))})
         return sorted(out, key=lambda x: x["visibility_m"])
 

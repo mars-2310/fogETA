@@ -120,6 +120,22 @@ Resources:
             Path: /predict
             Method: GET
 
+  FogMapFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: api.http.fogmap_handler
+      MemorySize: 1024
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ForecastTable
+      Events:
+        FogMap:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /fogmap
+            Method: GET
+
   AgentFunction:
     Type: AWS::Serverless::Function
     Properties:

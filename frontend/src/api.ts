@@ -48,6 +48,21 @@ export interface AirportReport {
   time: string; // IST
   visibility_m: number;
   forecast_m: number;
+  lat?: number;
+  lon?: number;
+}
+
+/** Hourly visibility on a grid around a route, for the fog heatmap. */
+export interface FogGrid {
+  lat0: number;
+  lon0: number;
+  step: number;
+  nx: number;
+  ny: number;
+  start: string; // IST, first hour
+  hours: number;
+  vis: number[][]; // [hour][row * nx + col], metres; row 0 is the southern edge
+  airports: AirportReport[];
 }
 
 export interface Prediction {
@@ -126,5 +141,6 @@ export const api = {
   search: (q: string) => get<{ trains: TrainHit[] }>("/trains/search", { q }).then((r) => r.trains),
   searchStations: (q: string) => get<{ stations: Station[] }>("/stations", { q }).then((r) => r.stations),
   predict: (p: { train: string; date?: string; at?: string; late?: string }) => get<Prediction>("/predict", p),
+  fogmap: (p: { train?: string; bbox?: string; start: string; hours: number }) => get<FogGrid>("/fogmap", p),
   journey: (p: { from: string; to: string; date?: string }) => get<Journey>("/journey", p),
 };

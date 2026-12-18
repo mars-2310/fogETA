@@ -2,7 +2,10 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { api, type AirportReport, type Station } from "../api";
 import { delayText, isLate } from "../time";
-import { visFraction } from "./graphics";
+import { visFraction, visibilityLabel } from "./graphics";
+
+/** "Varanasi/Shastri Intl" -> "Varanasi" */
+export const place = (name: string) => name.split("/")[0].split(",")[0].trim();
 import { FogScene, Logo, TrainLoader } from "./scene";
 
 export function Header() {
@@ -34,11 +37,11 @@ export function Page({ hero, density, children }: { hero: ReactNode; density?: n
       <footer className="site-footer">
         <div className="footer-inner">
           <p>
-            FogETA estimates delays from the timetable, the weather forecast and live airport fog readings. It models
+            FogETA estimates delays from the timetable and live weather data. It models
             fog slowdowns only, so late incoming trains, congestion and breakdowns can add more. Check NTES before you leave.
           </p>
           <p className="credits">
-            Timetables: RailRadar. Weather: Open-Meteo. Live visibility: Aviation Weather Center (airport METARs).
+            Weather data: Open-Meteo.
           </p>
         </div>
       </footer>
@@ -70,7 +73,7 @@ export function ScenarioNote({ source }: { source?: string }) {
 
 const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(m >= 9999 ? 0 : 1)} km` : `${m} m`);
 
-/** Which live airport readings corrected this forecast, lowest visibility first. */
+/** Live visibility readings near the route, lowest first. */
 export function ObservedNote({ reports }: { reports?: AirportReport[] }) {
   if (!reports?.length) return null;
   return (
@@ -78,19 +81,17 @@ export function ObservedNote({ reports }: { reports?: AirportReport[] }) {
       <summary>
         <span className="live-dot" aria-hidden="true" />
         <span>
-          <strong>Corrected with live fog readings</strong> from {reports.length} airport{reports.length > 1 ? "s" : ""} near
-          the route. Lowest now: {reports[0].name.split("/")[0]}, {km(reports[0].visibility_m)}.
+          <strong>Live visibility near the route.</strong> Lowest now: {place(reports[0].name)}, {km(reports[0].visibility_m)}.
         </span>
       </summary>
       <ul className="airports">
         {reports.map((r, i) => (
           <li key={r.icao} style={{ ["--i" as string]: String(i) }}>
-            <span className="ap-name">{r.name.split("/")[0]}<small>{r.icao} at {r.time.slice(11)}</small></span>
+            <span className="ap-name">{place(r.name)}<small>at {r.time.slice(11)}</small></span>
             <span className="ap-bars" aria-hidden="true">
               <span className="ap-bar measured" style={{ ["--f" as string]: String(visFraction(r.visibility_m)) }} />
-              <span className="ap-bar forecast" style={{ ["--f" as string]: String(visFraction(r.forecast_m)) }} />
             </span>
-            <span className="ap-vals"><strong>{km(r.visibility_m)}</strong> measured<small>forecast said {km(r.forecast_m)}</small></span>
+            <span className="ap-vals"><strong>{km(r.visibility_m)}</strong><small>{visibilityLabel(r.visibility_m).toLowerCase()}</small></span>
           </li>
         ))}
       </ul>

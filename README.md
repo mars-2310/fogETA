@@ -149,6 +149,7 @@ coarse (about 25 km grid) and fog is hard to forecast, which is why the output i
 - Timetables: [RailRadar API](https://railradar.in/docs), fetched 18 Dec 2026 (independent
   service, not affiliated with Indian Railways). Earlier versions used DataMeet's 2016 data (CC0).
 - Weather: [Open-Meteo](https://open-meteo.com) hourly visibility forecast.
+- Map tiles: Esri World Dark Gray and World Imagery, and OpenStreetMap (no keys; credited on the map).
 - Live visibility: airport METAR reports from the [Aviation Weather Center data API](https://aviationweather.gov/data/api/)
   (free, no key), refreshed every 15 minutes.
 
@@ -169,6 +170,7 @@ What gets created (`template.yaml`, AWS SAM):
 | HTTP API + `TrainsFunction` | `GET /trains?q=kanpur`: saved trains; `?number=22436`: any train (fetched if new); `GET /trains/search?q=vande`: every train in India |
 | HTTP API + `PredictFunction` | `GET /predict?train=12301&date=2026-12-19[&at=CNB&late=95]` |
 | HTTP API + `StationsFunction` | `GET /stations?q=kan`: stations covered trains stop at |
+| HTTP API + `FogMapFunction` | `GET /fogmap?train=12301&start=2026-12-18T16:00&hours=20`: hourly corrected visibility on a grid around the route, for the map's fog heatmap |
 | HTTP API + `JourneyFunction` | `GET /journey?from=CNB&to=NDLS&date=2026-12-19`: every covered train on that route, fog-adjusted |
 | `ForecastTable` (DynamoDB) | caches Open-Meteo forecasts per ~25 km grid cell; fresh for 1 h, expires after 6 h |
 | `AgentFunction` + function URL | `POST {"question": "..."}`: Strands agent on Amazon Bedrock with `find_trains` and `predict_delay` tools |

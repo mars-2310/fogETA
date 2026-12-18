@@ -13,7 +13,7 @@ import urllib.error
 from fogeta.railradar import RailRadar, key_from_env
 
 from .cache import DynamoCachedOpenMeteo, MetarStore, RailRadarStore
-from .service import (BadRequest, Unavailable, corrected, journey, list_stations, list_trains, run_prediction,
+from .service import (BadRequest, Unavailable, corrected, fog_map, journey, list_stations, list_trains, run_prediction,
                       search_trains, set_railradar)
 
 log = logging.getLogger()
@@ -69,3 +69,9 @@ def predict_handler(event, context):
         return out
     log.info(json.dumps({"train": p.get("train"), "cache_hits": base.hits, "cache_misses": base.misses}))
     return _resp(200, out)
+
+
+def fogmap_handler(event, context):
+    p = event.get("queryStringParameters") or {}
+    provider = corrected(DynamoCachedOpenMeteo(), MetarStore())
+    return _guard(lambda: _resp(200, fog_map(provider, p.get("train"), p.get("start"), p.get("hours", 24), p.get("bbox"))))
