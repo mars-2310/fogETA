@@ -9,6 +9,11 @@ prediction while it's running, the way a maps app recalculates your arrival time
    so we know where it should be at any moment of the run.
 2. **What the fog will be like there, at that moment.** We look up the hourly visibility
    forecast (Open-Meteo) at each 5 km step, at the time the train will *actually* be there.
+   **Corrected with live airport readings.** Weather models are poor at fog (on 18 Dec at 20:30
+   Varanasi airport measured 800 m while the forecast said 6.4 km), so we compare the forecast with
+   the visibility airports along the route are actually reporting (METARs, every 30-60 min) and
+   correct it nearby: fully close to an airport, fading out by ~150 km, carried through the night
+   and dropped by late morning when fog lifts.
 3. **How much the fog slows it.** In fog, speed is capped by visibility band. Railway rules allow
    at most 75 km/h in fog with fog devices; in dense fog trains run much slower.
 4. **Knock-on effects.** A train that falls behind reaches the next stretch later, which may mean
@@ -78,6 +83,9 @@ python -m fogeta.cli 12301 --date 2026-12-19 --at CNB --late 95
 # Started 2 hours late from the origin
 python -m fogeta.cli 12301 --date 2026-12-19 --late 120
 
+# Plain forecast, without the live airport correction
+python -m fogeta.cli 12301 --date 2026-12-19 --no-obs
+
 # Offline test with a made-up dense-fog night (not a forecast)
 python -m fogeta.cli 12301 --date 2026-12-19 --scenario-fog
 
@@ -127,6 +135,16 @@ coarse (about 25 km grid) and fog is hard to forecast, which is why the output i
 - Timetables: [DataMeet Indian Railways data](https://github.com/datameet/railways) (CC0), from 2016.
   Check current timings for trains you demo.
 - Weather: [Open-Meteo](https://open-meteo.com) hourly visibility forecast.
+- Live visibility: airport METAR reports from the [Aviation Weather Center data API](https://aviationweather.gov/data/api/)
+  (free, no key), refreshed every 15 minutes.
+
+## Checking the forecasts against reality
+
+```bash
+python scripts/record_forecasts.py      # saves today's forecasts to validation/
+```
+
+Next day, fill in each train's actual arrival (from NTES, by hand) in `validation/log.csv`.
 
 ## Deploy to AWS
 
@@ -183,6 +201,7 @@ They mock DynamoDB and the weather API, so they run offline.
 backend/fogeta/timetable.py   load a route as time-stamped points
 backend/fogeta/forecast.py    Open-Meteo provider + offline test fog night
 backend/fogeta/engine.py      simulation, scenarios, live updates
+backend/fogeta/observed.py    live airport reports and the forecast correction
 backend/fogeta/cli.py         command line and JSON output
 backend/api/service.py        input checks + prediction shared by API and agent
 backend/api/http.py           Lambda handlers for /trains and /predict
@@ -191,6 +210,7 @@ backend/api/agent.py          Strands agent and its tools
 backend/data/trains/          prepared routes
 template.yaml                 AWS SAM template
 scripts/prepare_trains.py     build route files from DataMeet
+scripts/record_forecasts.py   save forecasts for checking against actual delays
 tests/test_backend.py         offline tests
 frontend/src/pages/           Home (search), Journey (compare trains), Train (timeline)
 frontend/src/api.ts           typed API client

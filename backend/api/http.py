@@ -9,8 +9,8 @@ import json
 import logging
 import urllib.error
 
-from .cache import DynamoCachedOpenMeteo
-from .service import BadRequest, journey, list_stations, list_trains, run_prediction
+from .cache import DynamoCachedOpenMeteo, MetarStore
+from .service import BadRequest, corrected, journey, list_stations, list_trains, run_prediction
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
@@ -33,7 +33,8 @@ def stations(event, context):
 
 def journey_handler(event, context):
     p = event.get("queryStringParameters") or {}
-    provider = DynamoCachedOpenMeteo()
+    base = DynamoCachedOpenMeteo()
+    provider = corrected(base, MetarStore())
     try:
         out = journey(provider, p.get("from", ""), p.get("to", ""), p.get("date"))
     except BadRequest as e:
@@ -46,7 +47,8 @@ def journey_handler(event, context):
 
 def predict_handler(event, context):
     p = event.get("queryStringParameters") or {}
-    provider = DynamoCachedOpenMeteo()
+    base = DynamoCachedOpenMeteo()
+    provider = corrected(base, MetarStore())
     try:
         out = run_prediction(provider, p.get("train", ""), p.get("date"), p.get("at"),
                              p.get("late", 0), p.get("dep"))
@@ -55,5 +57,5 @@ def predict_handler(event, context):
     except (urllib.error.URLError, TimeoutError) as e:
         log.exception("forecast fetch failed")
         return _resp(502, {"error": f"Weather forecast unavailable right now: {e}"})
-    log.info(json.dumps({"train": p.get("train"), "cache_hits": provider.hits, "cache_misses": provider.misses}))
+    log.info(json.dumps({"train": p.get("train"), "cache_hits": base.hits, "cache_misses": base.misses}))
     return _resp(200, out)

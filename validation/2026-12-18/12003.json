@@ -1,0 +1,180 @@
+{
+ "train": {
+  "number": "12003",
+  "name": "Lucknow-NewDelhi Swarn Shatabdi Express"
+ },
+ "service_start": "2026-12-18T15:35",
+ "stops": [
+  {
+   "code": "LKO",
+   "name": "Lucknow",
+   "scheduled": "2026-12-18T15:35",
+   "likely": "2026-12-18T15:35",
+   "earliest": "2026-12-18T15:35",
+   "latest": "2026-12-18T15:35",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "CNB",
+   "name": "Kanpur Central",
+   "scheduled": "2026-12-18T16:45",
+   "likely": "2026-12-18T16:45",
+   "earliest": "2026-12-18T16:45",
+   "latest": "2026-12-18T16:45",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "ETW",
+   "name": "Etawah",
+   "scheduled": "2026-12-18T18:03",
+   "likely": "2026-12-18T18:03",
+   "earliest": "2026-12-18T18:03",
+   "latest": "2026-12-18T18:03",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "ALJN",
+   "name": "Aligarh Jn",
+   "scheduled": "2026-12-18T19:57",
+   "likely": "2026-12-18T19:57",
+   "earliest": "2026-12-18T19:57",
+   "latest": "2026-12-18T19:57",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "GZB",
+   "name": "Ghaziabad",
+   "scheduled": "2026-12-18T21:25",
+   "likely": "2026-12-18T21:25",
+   "earliest": "2026-12-18T21:25",
+   "latest": "2026-12-18T21:25",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "NDLS",
+   "name": "New Delhi",
+   "scheduled": "2026-12-18T22:05",
+   "likely": "2026-12-18T22:05",
+   "earliest": "2026-12-18T22:05",
+   "latest": "2026-12-18T22:05",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  }
+ ],
+ "sections": [
+  {
+   "from": "LKO",
+   "to": "CNB",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "CNB",
+   "to": "ETW",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "ETW",
+   "to": "ALJN",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "ALJN",
+   "to": "GZB",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "GZB",
+   "to": "NDLS",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  }
+ ],
+ "summary": {
+  "destination": "New Delhi",
+  "delay_likely": "on time",
+  "delay_range_min": [
+   0,
+   0
+  ],
+  "headline": "12003 into New Delhi: on time (range on time to on time)"
+ },
+ "mode": "pre-departure",
+ "observations": [
+  {
+   "icao": "VIAG",
+   "name": "Agra Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 5980
+  },
+  {
+   "icao": "VILK",
+   "name": "Lucknow/Singh Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 6440
+  },
+  {
+   "icao": "VIGR",
+   "name": "Gwalior Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 3500,
+   "forecast_m": 7000
+  },
+  {
+   "icao": "VIDP",
+   "name": "New Delhi/Gandhi Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 4000,
+   "forecast_m": 6160
+  }
+ ],
+ "inputs": {
+  "date": "2026-12-18",
+  "at": null,
+  "late": 0.0,
+  "dep": "15:35"
+ }
+}

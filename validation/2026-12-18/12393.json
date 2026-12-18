@@ -1,0 +1,142 @@
+{
+ "train": {
+  "number": "12393",
+  "name": "Sampoorna Kranti Express"
+ },
+ "service_start": "2026-12-18T17:35",
+ "stops": [
+  {
+   "code": "RJPB",
+   "name": "Rajendra Nagar Bihar",
+   "scheduled": "2026-12-18T17:35",
+   "likely": "2026-12-18T17:35",
+   "earliest": "2026-12-18T17:35",
+   "latest": "2026-12-18T17:35",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "PNBE",
+   "name": "Patna Jn",
+   "scheduled": "2026-12-18T17:50",
+   "likely": "2026-12-18T17:50",
+   "earliest": "2026-12-18T17:50",
+   "latest": "2026-12-18T17:50",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "NDLS",
+   "name": "New Delhi",
+   "scheduled": "2026-12-19T08:35",
+   "likely": "2026-12-19T08:35",
+   "earliest": "2026-12-19T08:35",
+   "latest": "2026-12-19T08:35",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  }
+ ],
+ "sections": [
+  {
+   "from": "RJPB",
+   "to": "PNBE",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "PNBE",
+   "to": "NDLS",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  }
+ ],
+ "summary": {
+  "destination": "New Delhi",
+  "delay_likely": "on time",
+  "delay_range_min": [
+   0,
+   0
+  ],
+  "headline": "12393 into New Delhi: on time (range on time to on time)"
+ },
+ "mode": "pre-departure",
+ "observations": [
+  {
+   "icao": "VEBN",
+   "name": "Varanasi/Shastri Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 800,
+   "forecast_m": 6440
+  },
+  {
+   "icao": "VEGK",
+   "name": "Gorakhpur Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 1200,
+   "forecast_m": 5320
+  },
+  {
+   "icao": "VEGY",
+   "name": "Gaya Arpt",
+   "time": "2026-12-18T20:30",
+   "visibility_m": 1200,
+   "forecast_m": 6420
+  },
+  {
+   "icao": "VEPT",
+   "name": "Patna/Narayan Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 5820
+  },
+  {
+   "icao": "VIAG",
+   "name": "Agra Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 5980
+  },
+  {
+   "icao": "VILK",
+   "name": "Lucknow/Singh Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 6440
+  },
+  {
+   "icao": "VIGR",
+   "name": "Gwalior Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 3500,
+   "forecast_m": 7000
+  },
+  {
+   "icao": "VIDP",
+   "name": "New Delhi/Gandhi Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 4000,
+   "forecast_m": 6160
+  }
+ ],
+ "inputs": {
+  "date": "2026-12-18",
+  "at": null,
+  "late": 0.0,
+  "dep": "17:35"
+ }
+}

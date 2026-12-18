@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, type Station } from "../api";
+import { api, type AirportReport, type Station } from "../api";
 import { delayText, isLate } from "../time";
 
 export function Board({ children }: { children?: ReactNode }) {
@@ -45,6 +45,28 @@ export function Loading({ children }: { children: ReactNode }) {
 export function ScenarioNote({ source }: { source?: string }) {
   if (source !== "scenario") return null;
   return <div className="note" role="note">Test mode: this uses a made-up dense-fog night, not the real forecast.</div>;
+}
+
+/** Which live airport readings corrected this forecast, lowest visibility first. */
+export function ObservedNote({ reports }: { reports?: AirportReport[] }) {
+  if (!reports?.length) return null;
+  const shown = reports.slice(0, 3);
+  const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(m >= 9999 ? 0 : 1)} km` : `${m} m`);
+  return (
+    <details className="observed">
+      <summary>
+        Corrected with live readings from {reports.length} airport{reports.length > 1 ? "s" : ""} near the route.
+        {" "}Lowest now: {shown[0].name.split("/")[0]}, {km(shown[0].visibility_m)}.
+      </summary>
+      <ul>
+        {reports.map((r) => (
+          <li key={r.icao}>
+            {r.name} at {r.time.slice(11)}: <strong>{km(r.visibility_m)}</strong> measured, forecast said {km(r.forecast_m)}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 }
 
 export function useStations() {

@@ -14,6 +14,7 @@ from datetime import datetime
 import boto3
 
 from fogeta.forecast import OpenMeteoProvider
+from fogeta.observed import stations_from_json, stations_to_json
 
 FRESH_S = 3600
 TTL_S = 6 * 3600
@@ -63,3 +64,22 @@ class DynamoCachedOpenMeteo(OpenMeteoProvider):
                     "expires_at": now + TTL_S,
                     "series": json.dumps({"t0": t0.isoformat(), "vals": vals}),
                 })
+
+
+class MetarStore:
+    """Airport reports kept in the same table (one item), so Lambda cold starts reuse them."""
+    KEY = "metar:stations"
+
+    def __init__(self, table_name: str | None = None):
+        self.table = boto3.resource("dynamodb").Table(table_name or os.environ["FORECAST_TABLE"])
+
+    def get(self):
+        item = self.table.get_item(Key={"cell": self.KEY}).get("Item")
+        if not item:
+            return None
+        return int(item["fetched_at"]), stations_from_json(item["series"])
+
+    def put(self, stations) -> None:
+        now = int(time.time())
+        self.table.put_item(Item={"cell": self.KEY, "fetched_at": now, "expires_at": now + TTL_S,
+                                  "series": stations_to_json(stations)})

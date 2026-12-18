@@ -7,6 +7,7 @@ from functools import lru_cache
 
 from fogeta.cli import fmt_delay, to_json
 from fogeta.engine import predict, service_start
+from fogeta.observed import ObservedCorrection, shared_stations
 from fogeta.timetable import DATA_DIR, load_train
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -14,6 +15,11 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 class BadRequest(ValueError):
     pass
+
+
+def corrected(provider, store=None, wait: bool = True) -> ObservedCorrection:
+    """The forecast, corrected with live airport visibility reports."""
+    return ObservedCorrection(provider, shared_stations(store, wait))
 
 
 def today_ist() -> str:
@@ -99,6 +105,9 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
                      f"(range {fmt_delay(d['low'])} to {fmt_delay(d['high'])})"),
     }
     out["mode"] = "live" if at else "pre-departure"
+    if hasattr(provider, "used"):
+        recent = datetime.now(IST).replace(tzinfo=None) - timedelta(hours=3)
+        out["observations"] = provider.used(since=recent)
     out["inputs"] = {"date": date, "at": at, "late": late, "dep": dep or train.origin_dep_hhmm}
     return out
 

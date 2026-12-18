@@ -25,6 +25,8 @@ from api import agent as agent_mod  # noqa: E402
 from api import http  # noqa: E402
 from api.service import IST  # noqa: E402
 import fogeta.forecast as fc  # noqa: E402
+import fogeta.observed as obs  # noqa: E402
+from api.cache import MetarStore  # noqa: E402
 
 TODAY = datetime.now(IST).strftime("%Y-%m-%d")
 
@@ -35,6 +37,13 @@ class _Resp(io.BytesIO):
 
     def __exit__(self, *a):
         pass
+
+
+@pytest.fixture(autouse=True)
+def no_airport_reports(monkeypatch):
+    """Tests never call aviationweather.gov; each starts with no airport reports."""
+    monkeypatch.setattr(obs, "fetch_stations", lambda timeout=15.0: [])
+    obs._Shared.stations, obs._Shared.fetched = None, 0.0
 
 
 @pytest.fixture
@@ -190,3 +199,71 @@ def test_journey_wrong_direction_is_empty(table, fake_weather):
     # 12301 runs Howrah -> Delhi, so Delhi -> Gaya should only list Delhi-to-east trains.
     code, body = get(http.journey_handler, **{"from": "NDLS", "to": "GAYA", "date": TODAY})
     assert code == 200 and all(t["number"] in ("12302", "12314", "12398") for t in body["trains"])
+
+
+# ---------- live airport reports ----------
+
+class ConstantForecast:
+    """A forecast that says 6 km everywhere, always (like the real one on a missed fog night)."""
+    def prepare(self, train):
+        pass
+
+    def visibility(self, lat, lon, when):
+        return 6000.0
+
+
+NIGHT = datetime(2026, 12, 18, 21, 0)
+VARANASI = obs.Station("VEBN", "Varanasi/Shastri Intl", 25.45, 82.86, [(NIGHT, 300.0)])
+
+
+@pytest.mark.parametrize("raw,visib,want", [
+    ("METAR VEBN 181500Z 00000KT 0800 R27/1000 MIFG NSC 12/12 Q1020", 0.5, 800),
+    ("METAR VIDP 181500Z 26004KT 9999 NSC 14/05 Q1020", 6.2, 10000),
+    ("METAR VILK 181500Z VRB02KT CAVOK 14/12 Q1020", "6+", 10000),
+    ("METAR XXXX 181500Z 00000KT M1/4SM FG", 0.25, 402),
+])
+def test_metar_visibility(raw, visib, want):
+    assert round(obs.visibility_m({"rawOb": raw, "visib": visib})) == want
+
+
+def test_correction_near_and_far():
+    c = obs.ObservedCorrection(ConstantForecast(), [VARANASI])
+    c._near = [VARANASI]
+    at_airport = c.visibility(25.45, 82.86, NIGHT)
+    assert 250 < at_airport < 400  # trusts the report where it was made
+    later = c.visibility(25.45, 82.86, NIGHT + timedelta(hours=6))
+    assert at_airport < later < 2000  # still foggy in the small hours, a little less sure
+    assert c.visibility(25.45, 82.86, NIGHT + timedelta(hours=15)) == 6000  # fog lifted by late morning
+    assert c.visibility(25.45, 85.9, NIGHT) == 6000  # 300 km away: untouched
+    assert c.visibility(25.45, 82.86, NIGHT - timedelta(hours=2)) == 6000  # before the report
+
+
+def test_airport_outage_falls_back_to_forecast(monkeypatch):
+    def down(timeout=15.0):
+        raise OSError("no route to host")
+    monkeypatch.setattr(obs, "fetch_stations", down)
+    assert obs.shared_stations() == []
+
+
+def test_metar_store_roundtrip(table):
+    MetarStore().put([VARANASI])
+    fetched_at, stations = MetarStore().get()
+    assert stations[0].icao == "VEBN" and stations[0].obs == [(NIGHT, 300.0)]
+
+
+def test_predict_reports_airports_and_corrects(table, fake_weather, monkeypatch):
+    # The fake forecast has dense fog at Kanpur overnight, but Kanpur airport (VECX)
+    # reports clear air an hour before 12301 passes: the fog there should be thinned out.
+    _, plain = get(http.predict_handler, train="12301", date=TODAY)
+    cnb = next(s for s in plain["stops"] if s["code"] == "CNB")
+    seen = datetime.fromisoformat(cnb["scheduled"]) - timedelta(hours=1)
+    kanpur = obs.Station("VECX", "Kanpur/Chakeri", 26.40, 80.41, [(seen, 10000.0)])
+    monkeypatch.setattr(obs, "fetch_stations", lambda timeout=15.0: [kanpur])
+    obs._Shared.stations, obs._Shared.fetched = None, 0.0
+    # Keep the reports recent enough to be listed.
+    monkeypatch.setattr("api.service.datetime", type("D", (), {
+        "now": staticmethod(lambda tz=None: (seen + timedelta(hours=1)).replace(tzinfo=IST)),
+        "strptime": staticmethod(datetime.strptime)}))
+    _, body = get(http.predict_handler, train="12301", date=TODAY)
+    assert [o["icao"] for o in body["observations"]] == ["VECX"]
+    assert body["stops"][-1]["delay_min"]["likely"] < plain["stops"][-1]["delay_min"]["likely"]

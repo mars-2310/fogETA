@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type Prediction, type PredictedStop, type TrainSummary } from "../api";
-import { Delay, ErrorNote, Loading, Page, ScenarioNote } from "../components/ui";
+import { Delay, ErrorNote, Loading, ObservedNote, Page, ScenarioNote } from "../components/ui";
 import { dayKey, dayLabel, delayText, duration, hhmm, istDate, isLate, parseIST, relativeDay } from "../time";
 
 /** Which run matters now? A run that left earlier and is probably still going, else today's. */
@@ -151,6 +151,7 @@ function Forecast({ pred, train, from, to, late, link }: {
   return (
     <>
       <ScenarioNote source={pred.source} />
+      <ObservedNote reports={pred.observations} />
       {pred.mode === "live" && (
         <div className="live-banner" role="status">
           <span>Updated from {stops[0].name}, {delayText(Number(late)).toLowerCase()}</span>
@@ -214,7 +215,10 @@ function Forecast({ pred, train, from, to, late, link }: {
 
       <section className="update" aria-labelledby="upd-h">
         <h2 id="upd-h">Know where the train is?</h2>
-        <p>Check NTES or Where is my Train, then enter the last station it passed and how late it was. The forecast for the rest of the trip gets sharper.</p>
+        <p>
+          Check <a href="https://enquiry.indianrail.gov.in/mntes/" target="_blank" rel="noopener noreferrer">NTES (opens in a new tab)</a> or
+          Where is my Train for train {train.number}, then enter the last station it passed and how late it was. The forecast for the rest of the trip gets sharper.
+        </p>
         <form onSubmit={submit}>
           <div className="field">
             <label htmlFor="at">Station</label>

@@ -41,7 +41,14 @@ class OpenMeteoProvider:
             for k in range(n + 1):
                 f = k / n
                 wanted.add(self._cell(a.lat + f * (b.lat - a.lat), a.lon + f * (b.lon - a.lon)))
-        cells = sorted(wanted - set(self.series))
+        self._fetch_missing(wanted)
+
+    def prefetch(self, latlons) -> None:
+        """Fetch the forecast for extra places (e.g. airports near the route) in batches."""
+        self._fetch_missing({self._cell(lat, lon) for lat, lon in latlons})
+
+    def _fetch_missing(self, wanted) -> None:
+        cells = sorted(set(wanted) - set(self.series))
         for i in range(0, len(cells), 50):
             self._fetch(cells[i:i + 50])
 

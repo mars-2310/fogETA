@@ -1,0 +1,202 @@
+{
+ "train": {
+  "number": "12002",
+  "name": "New Delhi-Bhopal Shatabdi Express"
+ },
+ "service_start": "2026-12-18T06:15",
+ "stops": [
+  {
+   "code": "NDLS",
+   "name": "New Delhi",
+   "scheduled": "2026-12-18T06:15",
+   "likely": "2026-12-18T06:15",
+   "earliest": "2026-12-18T06:15",
+   "latest": "2026-12-18T06:15",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "MTJ",
+   "name": "Mathura Jn",
+   "scheduled": "2026-12-18T07:32",
+   "likely": "2026-12-18T07:32",
+   "earliest": "2026-12-18T07:32",
+   "latest": "2026-12-18T07:32",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "AGC",
+   "name": "Agra Cantt",
+   "scheduled": "2026-12-18T08:12",
+   "likely": "2026-12-18T08:12",
+   "earliest": "2026-12-18T08:12",
+   "latest": "2026-12-18T08:12",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "MRA",
+   "name": "Morena",
+   "scheduled": "2026-12-18T09:00",
+   "likely": "2026-12-18T09:01",
+   "earliest": "2026-12-18T09:00",
+   "latest": "2026-12-18T09:11",
+   "delay_min": {
+    "likely": 1,
+    "low": 0,
+    "high": 11
+   }
+  },
+  {
+   "code": "GWL",
+   "name": "Gwalior Jn",
+   "scheduled": "2026-12-18T09:35",
+   "likely": "2026-12-18T09:35",
+   "earliest": "2026-12-18T09:35",
+   "latest": "2026-12-18T09:45",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 10
+   }
+  },
+  {
+   "code": "JHS",
+   "name": "Jhansi Jn",
+   "scheduled": "2026-12-18T10:48",
+   "likely": "2026-12-18T10:48",
+   "earliest": "2026-12-18T10:48",
+   "latest": "2026-12-18T10:55",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 7
+   }
+  },
+  {
+   "code": "BPL",
+   "name": "Bhopal Jn",
+   "scheduled": "2026-12-18T14:05",
+   "likely": "2026-12-18T14:05",
+   "earliest": "2026-12-18T14:05",
+   "latest": "2026-12-18T14:05",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  }
+ ],
+ "sections": [
+  {
+   "from": "NDLS",
+   "to": "MTJ",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "MTJ",
+   "to": "AGC",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "AGC",
+   "to": "MRA",
+   "added_min": 1,
+   "fog_km": 30,
+   "worst_visibility_m": 889,
+   "fog_start": "2026-12-18T08:17",
+   "fog_end": "2026-12-18T08:43"
+  },
+  {
+   "from": "MRA",
+   "to": "GWL",
+   "added_min": -1,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "GWL",
+   "to": "JHS",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "JHS",
+   "to": "BPL",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  }
+ ],
+ "summary": {
+  "destination": "Bhopal Jn",
+  "delay_likely": "on time",
+  "delay_range_min": [
+   0,
+   0
+  ],
+  "headline": "12002 into Bhopal Jn: on time (range on time to on time)"
+ },
+ "mode": "pre-departure",
+ "observations": [
+  {
+   "icao": "VIAG",
+   "name": "Agra Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 5980
+  },
+  {
+   "icao": "VIGR",
+   "name": "Gwalior Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 3500,
+   "forecast_m": 7000
+  },
+  {
+   "icao": "VABP",
+   "name": "Bhopal/Raja Bhoj Arpt",
+   "time": "2026-12-18T20:30",
+   "visibility_m": 4000,
+   "forecast_m": 10000
+  },
+  {
+   "icao": "VIDP",
+   "name": "New Delhi/Gandhi Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 4000,
+   "forecast_m": 6160
+  }
+ ],
+ "inputs": {
+  "date": "2026-12-18",
+  "at": null,
+  "late": 0.0,
+  "dep": "06:15"
+ }
+}

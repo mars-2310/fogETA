@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 
 from .engine import predict, service_start
 from .forecast import FogNightScenario, OpenMeteoProvider
+from .observed import ObservedCorrection, shared_stations
 from .timetable import load_train
 
 
@@ -66,19 +67,26 @@ def main(argv=None):
     ap.add_argument("--at", help="live mode: station code the train is at now")
     ap.add_argument("--late", type=float, default=0, help="minutes late at --at (or late start from origin)")
     ap.add_argument("--scenario-fog", action="store_true", help="use the built-in test fog night instead of the live forecast")
+    ap.add_argument("--no-obs", action="store_true", help="plain forecast, without correcting it with live airport reports")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
 
     train = load_train(a.train)
     start = service_start(train, a.date, a.dep)
-    provider = FogNightScenario() if a.scenario_fog else OpenMeteoProvider()
+    if a.scenario_fog:
+        provider = FogNightScenario()
+    elif a.no_obs:
+        provider = OpenMeteoProvider()
+    else:
+        provider = ObservedCorrection(OpenMeteoProvider(), shared_stations())
     pred = predict(train, start, provider, a.at, a.late)
 
     if a.json:
         print(json.dumps(to_json(pred, start), indent=2))
         return
 
-    src = "TEST FOG NIGHT (not a forecast)" if a.scenario_fog else "Open-Meteo forecast"
+    src = ("TEST FOG NIGHT (not a forecast)" if a.scenario_fog else
+           "Open-Meteo forecast" if a.no_obs else "Open-Meteo forecast + live airport reports")
     print(f"\n{train.number} {train.name}  |  leaves {start:%d %b %H:%M}  |  {src}")
     if a.at:
         print(f"Live update: at {a.at.upper()}, {fmt_delay(a.late)}")
@@ -97,6 +105,12 @@ def main(argv=None):
                   f"visibility down to {round(x.worst_vis_m)} m")
     else:
         print("\nNo fog slowdowns expected on this run.")
+    if hasattr(provider, "used"):
+        seen = provider.used(since=datetime.now() - timedelta(hours=3))
+        if seen:
+            print("\nLive airport reports used (lowest visibility first):")
+            for o in seen[:6]:
+                print(f"  {o['name'][:24]:<24} {o['visibility_m']:>6} m at {o['time'][11:]}   (forecast said {o['forecast_m']} m)")
     print()
 
 

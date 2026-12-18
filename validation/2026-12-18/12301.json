@@ -1,0 +1,280 @@
+{
+ "train": {
+  "number": "12301",
+  "name": "Howrah-New Delhi Rajdhani Express"
+ },
+ "service_start": "2026-12-18T16:55",
+ "stops": [
+  {
+   "code": "HWH",
+   "name": "Howrah Jn",
+   "scheduled": "2026-12-18T16:55",
+   "likely": "2026-12-18T16:55",
+   "earliest": "2026-12-18T16:55",
+   "latest": "2026-12-18T16:55",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "DHN",
+   "name": "Dhanbad Jn",
+   "scheduled": "2026-12-18T20:00",
+   "likely": "2026-12-18T20:00",
+   "earliest": "2026-12-18T20:00",
+   "latest": "2026-12-18T20:00",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "PNME",
+   "name": "Parasnath",
+   "scheduled": "2026-12-18T20:36",
+   "likely": "2026-12-18T20:36",
+   "earliest": "2026-12-18T20:36",
+   "latest": "2026-12-18T20:36",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "GAYA",
+   "name": "Gaya Jn",
+   "scheduled": "2026-12-18T22:36",
+   "likely": "2026-12-18T22:36",
+   "earliest": "2026-12-18T22:36",
+   "latest": "2026-12-18T22:36",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "MGS",
+   "name": "Mughal Sarai Jn",
+   "scheduled": "2026-12-19T00:50",
+   "likely": "2026-12-19T00:50",
+   "earliest": "2026-12-19T00:50",
+   "latest": "2026-12-19T00:50",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "ALD",
+   "name": "Allahabad Jn",
+   "scheduled": "2026-12-19T02:42",
+   "likely": "2026-12-19T02:42",
+   "earliest": "2026-12-19T02:42",
+   "latest": "2026-12-19T02:42",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "CNB",
+   "name": "Kanpur Central",
+   "scheduled": "2026-12-19T04:45",
+   "likely": "2026-12-19T04:45",
+   "earliest": "2026-12-19T04:45",
+   "latest": "2026-12-19T04:45",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "NDLS",
+   "name": "New Delhi",
+   "scheduled": "2026-12-19T09:55",
+   "likely": "2026-12-19T09:55",
+   "earliest": "2026-12-19T09:55",
+   "latest": "2026-12-19T09:55",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  }
+ ],
+ "sections": [
+  {
+   "from": "HWH",
+   "to": "DHN",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "DHN",
+   "to": "PNME",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "PNME",
+   "to": "GAYA",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "GAYA",
+   "to": "MGS",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "MGS",
+   "to": "ALD",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "ALD",
+   "to": "CNB",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "CNB",
+   "to": "NDLS",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  }
+ ],
+ "summary": {
+  "destination": "New Delhi",
+  "delay_likely": "on time",
+  "delay_range_min": [
+   0,
+   0
+  ],
+  "headline": "12301 into New Delhi: on time (range on time to on time)"
+ },
+ "mode": "pre-departure",
+ "observations": [
+  {
+   "icao": "VEBN",
+   "name": "Varanasi/Shastri Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 800,
+   "forecast_m": 6440
+  },
+  {
+   "icao": "VEDG",
+   "name": "Durgapur/Kazi Nazrul Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 900,
+   "forecast_m": 6060
+  },
+  {
+   "icao": "VEGY",
+   "name": "Gaya Arpt",
+   "time": "2026-12-18T20:30",
+   "visibility_m": 1200,
+   "forecast_m": 6420
+  },
+  {
+   "icao": "VEJS",
+   "name": "Jamshedpur/Sonari Arpt",
+   "time": "2026-12-18T20:30",
+   "visibility_m": 1600,
+   "forecast_m": 6100
+  },
+  {
+   "icao": "VEDO",
+   "name": "Deoghar Arpt",
+   "time": "2026-12-18T20:00",
+   "visibility_m": 2000,
+   "forecast_m": 6060
+  },
+  {
+   "icao": "VEPT",
+   "name": "Patna/Narayan Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 5820
+  },
+  {
+   "icao": "VIAG",
+   "name": "Agra Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 5980
+  },
+  {
+   "icao": "VILK",
+   "name": "Lucknow/Singh Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 6440
+  },
+  {
+   "icao": "VECC",
+   "name": "Kolkata/Bose Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2400,
+   "forecast_m": 5740
+  },
+  {
+   "icao": "VERC",
+   "name": "Ranchi/Bursa Munda Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 3000,
+   "forecast_m": 8640
+  },
+  {
+   "icao": "VIGR",
+   "name": "Gwalior Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 3500,
+   "forecast_m": 7000
+  },
+  {
+   "icao": "VIDP",
+   "name": "New Delhi/Gandhi Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 4000,
+   "forecast_m": 6160
+  }
+ ],
+ "inputs": {
+  "date": "2026-12-18",
+  "at": null,
+  "late": 0.0,
+  "dep": "16:55"
+ }
+}

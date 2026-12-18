@@ -37,8 +37,17 @@ export interface FogSection {
   fog_end: string | null;
 }
 
+export interface AirportReport {
+  icao: string;
+  name: string;
+  time: string; // IST
+  visibility_m: number;
+  forecast_m: number;
+}
+
 export interface Prediction {
   train: { number: string; name: string };
+  observations?: AirportReport[];
   mode: "live" | "pre-departure";
   stops: PredictedStop[];
   sections: FogSection[];

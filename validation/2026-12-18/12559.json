@@ -1,0 +1,165 @@
+{
+ "train": {
+  "number": "12559",
+  "name": "Shiv Ganga Express"
+ },
+ "service_start": "2026-12-18T19:15",
+ "stops": [
+  {
+   "code": "BSB",
+   "name": "Varanasi Jn",
+   "scheduled": "2026-12-18T19:15",
+   "likely": "2026-12-18T19:15",
+   "earliest": "2026-12-18T19:15",
+   "latest": "2026-12-18T19:15",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "MUV",
+   "name": "Manduadih",
+   "scheduled": "2026-12-18T19:23",
+   "likely": "2026-12-18T19:23",
+   "earliest": "2026-12-18T19:23",
+   "latest": "2026-12-18T19:23",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "ALD",
+   "name": "Allahabad Jn",
+   "scheduled": "2026-12-18T22:05",
+   "likely": "2026-12-18T22:05",
+   "earliest": "2026-12-18T22:05",
+   "latest": "2026-12-18T22:05",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "CNB",
+   "name": "Kanpur Central",
+   "scheduled": "2026-12-19T01:10",
+   "likely": "2026-12-19T01:10",
+   "earliest": "2026-12-19T01:10",
+   "latest": "2026-12-19T01:10",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "NDLS",
+   "name": "New Delhi",
+   "scheduled": "2026-12-19T07:40",
+   "likely": "2026-12-19T07:40",
+   "earliest": "2026-12-19T07:40",
+   "latest": "2026-12-19T07:40",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  }
+ ],
+ "sections": [
+  {
+   "from": "BSB",
+   "to": "MUV",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "MUV",
+   "to": "ALD",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "ALD",
+   "to": "CNB",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "CNB",
+   "to": "NDLS",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  }
+ ],
+ "summary": {
+  "destination": "New Delhi",
+  "delay_likely": "on time",
+  "delay_range_min": [
+   0,
+   0
+  ],
+  "headline": "12559 into New Delhi: on time (range on time to on time)"
+ },
+ "mode": "pre-departure",
+ "observations": [
+  {
+   "icao": "VEBN",
+   "name": "Varanasi/Shastri Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 800,
+   "forecast_m": 6440
+  },
+  {
+   "icao": "VIAG",
+   "name": "Agra Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 5980
+  },
+  {
+   "icao": "VILK",
+   "name": "Lucknow/Singh Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 6440
+  },
+  {
+   "icao": "VIGR",
+   "name": "Gwalior Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 3500,
+   "forecast_m": 7000
+  },
+  {
+   "icao": "VIDP",
+   "name": "New Delhi/Gandhi Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 4000,
+   "forecast_m": 6160
+  }
+ ],
+ "inputs": {
+  "date": "2026-12-18",
+  "at": null,
+  "late": 0.0,
+  "dep": "19:15"
+ }
+}

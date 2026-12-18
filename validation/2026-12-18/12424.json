@@ -1,0 +1,493 @@
+{
+ "train": {
+  "number": "12424",
+  "name": "NEW DELHI - DIBRUGARH TOWN Rajdhani Exp"
+ },
+ "service_start": "2026-12-18T14:00",
+ "stops": [
+  {
+   "code": "NDLS",
+   "name": "New Delhi",
+   "scheduled": "2026-12-18T14:00",
+   "likely": "2026-12-18T14:00",
+   "earliest": "2026-12-18T14:00",
+   "latest": "2026-12-18T14:00",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "CNB",
+   "name": "Kanpur Central",
+   "scheduled": "2026-12-18T18:34",
+   "likely": "2026-12-18T18:34",
+   "earliest": "2026-12-18T18:34",
+   "latest": "2026-12-18T18:34",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "ALD",
+   "name": "Allahabad Jn",
+   "scheduled": "2026-12-18T20:39",
+   "likely": "2026-12-18T20:39",
+   "earliest": "2026-12-18T20:39",
+   "latest": "2026-12-18T20:39",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "MGS",
+   "name": "Mughal Sarai Jn",
+   "scheduled": "2026-12-18T22:45",
+   "likely": "2026-12-18T22:45",
+   "earliest": "2026-12-18T22:45",
+   "latest": "2026-12-18T22:45",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "PNBE",
+   "name": "Patna Jn",
+   "scheduled": "2026-12-19T02:00",
+   "likely": "2026-12-19T02:00",
+   "earliest": "2026-12-19T02:00",
+   "latest": "2026-12-19T02:00",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "BJU",
+   "name": "Barauni Jn",
+   "scheduled": "2026-12-19T04:25",
+   "likely": "2026-12-19T04:25",
+   "earliest": "2026-12-19T04:25",
+   "latest": "2026-12-19T04:25",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "KIR",
+   "name": "Katihar Jn",
+   "scheduled": "2026-12-19T07:40",
+   "likely": "2026-12-19T07:40",
+   "earliest": "2026-12-19T07:40",
+   "latest": "2026-12-19T07:40",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "KNE",
+   "name": "Kishanganj",
+   "scheduled": "2026-12-19T09:10",
+   "likely": "2026-12-19T09:10",
+   "earliest": "2026-12-19T09:10",
+   "latest": "2026-12-19T09:10",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "NJP",
+   "name": "New Jalpaiguri",
+   "scheduled": "2026-12-19T10:45",
+   "likely": "2026-12-19T10:45",
+   "earliest": "2026-12-19T10:45",
+   "latest": "2026-12-19T10:45",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "NCB",
+   "name": "New Cooch Behar",
+   "scheduled": "2026-12-19T13:10",
+   "likely": "2026-12-19T13:10",
+   "earliest": "2026-12-19T13:10",
+   "latest": "2026-12-19T13:10",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "KOJ",
+   "name": "Kokrajhar",
+   "scheduled": "2026-12-19T14:21",
+   "likely": "2026-12-19T14:21",
+   "earliest": "2026-12-19T14:21",
+   "latest": "2026-12-19T14:21",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "NBQ",
+   "name": "New Bongaigaon",
+   "scheduled": "2026-12-19T15:00",
+   "likely": "2026-12-19T15:00",
+   "earliest": "2026-12-19T15:00",
+   "latest": "2026-12-19T15:00",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "GHY",
+   "name": "Guwahati",
+   "scheduled": "2026-12-19T17:20",
+   "likely": "2026-12-19T17:20",
+   "earliest": "2026-12-19T17:20",
+   "latest": "2026-12-19T17:20",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "LMG",
+   "name": "Lumding Jn",
+   "scheduled": "2026-12-19T21:20",
+   "likely": "2026-12-19T21:20",
+   "earliest": "2026-12-19T21:20",
+   "latest": "2026-12-19T21:20",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "DPU",
+   "name": "Diphu",
+   "scheduled": "2026-12-19T21:56",
+   "likely": "2026-12-19T21:56",
+   "earliest": "2026-12-19T21:56",
+   "latest": "2026-12-19T21:56",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "DMV",
+   "name": "Dimapur",
+   "scheduled": "2026-12-19T22:35",
+   "likely": "2026-12-19T22:35",
+   "earliest": "2026-12-19T22:35",
+   "latest": "2026-12-19T22:35",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "MXN",
+   "name": "Mariani Jn",
+   "scheduled": "2026-12-20T00:35",
+   "likely": "2026-12-20T00:35",
+   "earliest": "2026-12-20T00:35",
+   "latest": "2026-12-20T00:35",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  },
+  {
+   "code": "DBRT",
+   "name": "Dibrugarh Town",
+   "scheduled": "2026-12-20T05:00",
+   "likely": "2026-12-20T05:00",
+   "earliest": "2026-12-20T05:00",
+   "latest": "2026-12-20T05:00",
+   "delay_min": {
+    "likely": 0,
+    "low": 0,
+    "high": 0
+   }
+  }
+ ],
+ "sections": [
+  {
+   "from": "NDLS",
+   "to": "CNB",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "CNB",
+   "to": "ALD",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "ALD",
+   "to": "MGS",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "MGS",
+   "to": "PNBE",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "PNBE",
+   "to": "BJU",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "BJU",
+   "to": "KIR",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "KIR",
+   "to": "KNE",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "KNE",
+   "to": "NJP",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "NJP",
+   "to": "NCB",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "NCB",
+   "to": "KOJ",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "KOJ",
+   "to": "NBQ",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "NBQ",
+   "to": "GHY",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "GHY",
+   "to": "LMG",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "LMG",
+   "to": "DPU",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "DPU",
+   "to": "DMV",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "DMV",
+   "to": "MXN",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  },
+  {
+   "from": "MXN",
+   "to": "DBRT",
+   "added_min": 0,
+   "fog_km": 0,
+   "worst_visibility_m": null,
+   "fog_start": null,
+   "fog_end": null
+  }
+ ],
+ "summary": {
+  "destination": "Dibrugarh Town",
+  "delay_likely": "on time",
+  "delay_range_min": [
+   0,
+   0
+  ],
+  "headline": "12424 into Dibrugarh Town: on time (range on time to on time)"
+ },
+ "mode": "pre-departure",
+ "observations": [
+  {
+   "icao": "VEBN",
+   "name": "Varanasi/Shastri Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 800,
+   "forecast_m": 6440
+  },
+  {
+   "icao": "VEGK",
+   "name": "Gorakhpur Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 1200,
+   "forecast_m": 5320
+  },
+  {
+   "icao": "VEGY",
+   "name": "Gaya Arpt",
+   "time": "2026-12-18T20:30",
+   "visibility_m": 1200,
+   "forecast_m": 6420
+  },
+  {
+   "icao": "VEDO",
+   "name": "Deoghar Arpt",
+   "time": "2026-12-18T20:00",
+   "visibility_m": 2000,
+   "forecast_m": 6060
+  },
+  {
+   "icao": "VEGT",
+   "name": "Guwahati/Bordoloi Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 7640
+  },
+  {
+   "icao": "VEPT",
+   "name": "Patna/Narayan Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 5820
+  },
+  {
+   "icao": "VIAG",
+   "name": "Agra Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 5980
+  },
+  {
+   "icao": "VILK",
+   "name": "Lucknow/Singh Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 2000,
+   "forecast_m": 6440
+  },
+  {
+   "icao": "VEBD",
+   "name": "Siliguri/Bagdogra Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 3000,
+   "forecast_m": 10000
+  },
+  {
+   "icao": "VIGR",
+   "name": "Gwalior Arpt",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 3500,
+   "forecast_m": 7000
+  },
+  {
+   "icao": "VIDP",
+   "name": "New Delhi/Gandhi Intl",
+   "time": "2026-12-18T21:00",
+   "visibility_m": 4000,
+   "forecast_m": 6160
+  }
+ ],
+ "inputs": {
+  "date": "2026-12-18",
+  "at": null,
+  "late": 0.0,
+  "dep": "14:00"
+ }
+}

@@ -23,8 +23,9 @@ ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "frontend" / "dist"
 sys.path.insert(0, str(ROOT / "backend"))
 
-from api.service import BadRequest, journey, list_stations, list_trains, run_prediction  # noqa: E402
+from api.service import BadRequest, corrected, journey, list_stations, list_trains, run_prediction  # noqa: E402
 from fogeta.forecast import FogNightScenario, OpenMeteoProvider  # noqa: E402
+from fogeta.observed import shared_stations  # noqa: E402
 
 FORECAST_TTL_S = 3600
 
@@ -49,7 +50,7 @@ class Handler(SimpleHTTPRequestHandler):
     forecast = None
 
     def provider(self):
-        return FogNightScenario() if self.scenario else self.forecast.get()
+        return FogNightScenario() if self.scenario else corrected(self.forecast.get(), wait=False)
 
     def do_GET(self):
         url = urlparse(self.path)
@@ -103,8 +104,10 @@ def main():
     a = ap.parse_args()
     Handler.scenario = a.scenario_fog
     Handler.forecast = SharedForecast()
+    if not a.scenario_fog:
+        shared_stations(wait=False)  # start fetching airport reports now, in the background
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(DIST)))
-    mode = "test fog night" if a.scenario_fog else "live Open-Meteo forecast"
+    mode = "test fog night" if a.scenario_fog else "Open-Meteo forecast + live airport reports"
     app = f"app at http://localhost:{a.port}" if DIST.exists() else "run `bun run dev` in frontend/ for the app"
     print(f"FogETA API on http://localhost:{a.port}/api ({mode}); {app}. Ctrl+C to stop.")
     try:

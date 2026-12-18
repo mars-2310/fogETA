@@ -317,6 +317,22 @@ main:focus { outline: none; }
   border-left: 6px solid var(--board);
 }
 
+.observed {
+  margin: 0 0 1.25rem;
+  padding: 0.6rem 1rem;
+  background: var(--mist);
+  border-left: 6px solid var(--rail);
+  font-size: 0.92rem;
+}
+
+.observed summary { cursor: pointer; }
+
+.observed ul {
+  margin: 0.5rem 0 0.2rem;
+  padding-left: 1.1rem;
+  color: var(--ink-soft);
+}
+
 /* ---------- Journey results ---------- */
 
 .journey-title { margin-top: 0.9rem; }
