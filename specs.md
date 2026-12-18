@@ -71,8 +71,8 @@ Real anchor: Indian Railways allows up to **75 km/h in fog** with fog-safe devic
 
 - Models **fog slowdowns only**. A late incoming rake, congestion, crossings and breakdowns aren't modelled, so treat results as the fog share of the delay.
 - Forecast visibility is coarse (~25 km grid), and fog is hard to forecast. Hence the range.
-- Timetables are from 2016. Check current timings for demo trains (`--dep` override exists).
-- The timetable data has no days-of-running field. Demo with daily trains.
+- Timetables are a snapshot from RailRadar (refresh with `scripts/fetch_timetables.py`); temporary diversions or rescheduling on the day aren't seen.
+- Trains are only forecast on days they run (12301 not on Sundays, 12302 not on Fridays).
 - Positions are **estimates, not live tracking**. The app says so.
 
 ### Validation plan
@@ -85,7 +85,7 @@ Each night this weekend, forecast 3–4 trains before departure, record their ac
 
 | Data | Source | Notes |
 |---|---|---|
-| Timetables, station coordinates | DataMeet Indian Railways dataset (CC0), 2016 | Every passing station with times. Extracted with `scripts/prepare_trains.py`; fixed day-rollover typos in the source |
+| Timetables, station coordinates | RailRadar API (`GET /v1/trains/{number}`), fetched 18 Dec 2026 | Every passing station with times, coordinates, track distance, halts and running days. `scripts/fetch_timetables.py`; 20 requests per refresh of the free 500/month. Replaced DataMeet 2016, which was badly out of date (e.g. 12301 now leaves 16:50, stops at Asansol, reaches NDLS 10:05, runs 6 days a week; ALD→PRYJ, MGS→DDU) |
 | Visibility forecast | Open-Meteo hourly `visibility` | No API key. 0.25° grid cells along the route, fetched in batches of 50, interpolated in time. `past_days=2` so long trains already running are covered |
 | Live visibility | Aviation Weather Center METAR API (aviationweather.gov) | Free, no key. ~35 airports in the plains, every 30-60 min. Corrects the forecast near the route (see `observed.py`). Shared in DynamoDB on AWS, refreshed every 15 min |
 | Air quality (not used now) | Open-Meteo air-quality API (CAMS) | From the dropped AQI idea |

@@ -73,6 +73,8 @@ def main(argv=None):
 
     train = load_train(a.train)
     start = service_start(train, a.date, a.dep)
+    if not train.runs_on(start):
+        print(f"Warning: {train.number} doesn't leave its origin on {start:%A}s (runs {', '.join(train.run_days)}).")
     if a.scenario_fog:
         provider = FogNightScenario()
     elif a.no_obs:

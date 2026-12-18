@@ -51,6 +51,7 @@ def list_trains(query: str = "") -> list[dict]:
             "departs": t.origin_dep_hhmm,
             "duration_min": round(stops[-1].sched_arr),
             "stops": [{"code": s.code, "name": s.name} for s in stops],
+            "run_days": list(t.run_days),
         })
     return out
 
@@ -92,6 +93,10 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
     if dep and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", dep):
         raise BadRequest("dep must be HH:MM")
 
+    day = datetime.strptime(date, "%Y-%m-%d")
+    if not train.runs_on(day):
+        days = ", ".join(d.capitalize() for d in train.run_days)
+        raise BadRequest(f"{train.number} doesn't leave {train.points[0].name} on {day:%A}s (it runs {days})")
     start = service_start(train, date, dep)
     pred = predict(train, start, provider, at, late)
     out = to_json(pred, start)
@@ -109,6 +114,7 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
         recent = datetime.now(IST).replace(tzinfo=None) - timedelta(hours=3)
         out["observations"] = provider.used(since=recent)
     out["inputs"] = {"date": date, "at": at, "late": late, "dep": dep or train.origin_dep_hhmm}
+    out["timetable_source"] = train.source
     return out
 
 

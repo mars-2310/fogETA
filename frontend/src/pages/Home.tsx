@@ -7,8 +7,8 @@ import { istDate } from "../time";
 const POPULAR = [
   { from: "CNB", to: "NDLS", label: "Kanpur to New Delhi" },
   { from: "NDLS", to: "PNBE", label: "New Delhi to Patna" },
-  { from: "ALD", to: "NDLS", label: "Allahabad to New Delhi" },
-  { from: "NDLS", to: "LKO", label: "New Delhi to Lucknow" },
+  { from: "PRYJ", to: "NDLS", label: "Prayagraj to New Delhi" },
+  { from: "DDU", to: "NDLS", label: "DDU (Mughalsarai) to New Delhi" },
 ];
 
 type Tab = "train" | "journey";

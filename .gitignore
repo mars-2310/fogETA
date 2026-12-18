@@ -6,3 +6,5 @@ samconfig.toml
 node_modules/
 dist/
 *.tsbuildinfo
+.env
+.cache/

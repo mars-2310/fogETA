@@ -5,8 +5,9 @@ prediction while it's running, the way a maps app recalculates your arrival time
 
 ## How it works
 
-1. **Where the train will be, and when.** The timetable lists every station the train passes,
-   so we know where it should be at any moment of the run.
+1. **Where the train will be, and when.** The current timetable (from the RailRadar API) lists
+   every station the train passes with its track distance, so we know where it should be at any
+   moment of the run, and which days it runs.
 2. **What the fog will be like there, at that moment.** We look up the hourly visibility
    forecast (Open-Meteo) at each 5 km step, at the time the train will *actually* be there.
    **Corrected with live airport readings.** Weather models are poor at fog (on 18 Dec at 20:30
@@ -103,12 +104,16 @@ since the timetable was published, pass `--dep HH:MM`.
 Shatabdi), 12393/12394 (Sampoorna Kranti), 12397/12398 (Mahabodhi), 12555/12556 (Gorakhdham),
 12559/12560 (Shiv Ganga).
 
-Add more with:
+Timetables come from the [RailRadar API](https://railradar.in/docs) (free plan: 500 requests a
+month; one request per train). Put your key in `.env` (git-ignored) as `RAILRADAR_API_KEY=rg_...`, then:
 
 ```bash
-git clone --depth 1 https://github.com/datameet/railways.git /tmp/datameet
-python scripts/prepare_trains.py /tmp/datameet 12XXX 12YYY   # run from the project root
+python scripts/fetch_timetables.py              # convert cached responses (free)
+python scripts/fetch_timetables.py --refresh    # fetch all 20 again (20 requests)
+python scripts/fetch_timetables.py 12XXX 12YYY  # add trains: create backend/data/trains/12XXX.json first, or pass numbers
 ```
+
+Timetables change a few times a year, so refresh before a demo rather than on every request.
 
 ## Assumptions to calibrate
 
@@ -132,8 +137,8 @@ coarse (about 25 km grid) and fog is hard to forecast, which is why the output i
 
 ## Data
 
-- Timetables: [DataMeet Indian Railways data](https://github.com/datameet/railways) (CC0), from 2016.
-  Check current timings for trains you demo.
+- Timetables: [RailRadar API](https://railradar.in/docs), fetched 18 Dec 2026 (independent
+  service, not affiliated with Indian Railways). Earlier versions used DataMeet's 2016 data (CC0).
 - Weather: [Open-Meteo](https://open-meteo.com) hourly visibility forecast.
 - Live visibility: airport METAR reports from the [Aviation Weather Center data API](https://aviationweather.gov/data/api/)
   (free, no key), refreshed every 15 minutes.

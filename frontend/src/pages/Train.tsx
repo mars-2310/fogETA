@@ -4,19 +4,26 @@ import { api, type Prediction, type PredictedStop, type TrainSummary } from "../
 import { Delay, ErrorNote, Loading, ObservedNote, Page, ScenarioNote } from "../components/ui";
 import { dayKey, dayLabel, delayText, duration, hhmm, istDate, isLate, parseIST, relativeDay } from "../time";
 
-/** Which run matters now? A run that left earlier and is probably still going, else today's. */
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/** Does the train leave its origin on this date (YYYY-MM-DD)? */
+function runsOn(t: TrainSummary, date: string): boolean {
+  return !t.run_days.length || t.run_days.includes(WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]);
+}
+
+/** Which run matters now? A run that left earlier and is probably still going, else the next one. */
 function defaultRunDate(t: TrainSummary): string {
   for (const back of [2, 1]) {
     const d = istDate(-back);
     const end = parseIST(`${d}T${t.departs}`).getTime() + (t.duration_min + 8 * 60) * 60000;
-    if (Date.now() < end) return d;
+    if (runsOn(t, d) && Date.now() < end) return d;
   }
-  return istDate(0);
+  return [0, 1, 2].map(istDate).find((d) => runsOn(t, d)) ?? istDate(0);
 }
 
 function runDates(t: TrainSummary): string[] {
   const days = t.duration_min > 24 * 60 ? [-2, -1, 0, 1] : [-1, 0, 1];
-  return days.map(istDate);
+  return days.map(istDate).filter((d) => runsOn(t, d));
 }
 
 type Position = { state: "before" | "between" | "after"; i: number };

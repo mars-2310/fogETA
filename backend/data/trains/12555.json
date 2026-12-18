@@ -1,1 +1,1777 @@
-{"number": "12555", "name": "Gorakhdham Express", "origin_dep": "16:35", "points": [{"code": "GKP", "name": "Gorakhpur Jn", "lat": 26.759311, "lon": 83.381499, "arr": 0, "dep": 0}, {"code": "DMG", "name": "Domingarh", "lat": 26.765251, "lon": 83.341993, "arr": 4, "dep": 4}, {"code": "JTB", "name": "Jagatbela", "lat": 26.772224, "lon": 83.278505, "arr": 12, "dep": 12}, {"code": "SWA", "name": "Sahjanwa", "lat": 26.763075, "lon": 83.2147, "arr": 19, "dep": 19}, {"code": "MHH", "name": "Maghar", "lat": 26.750013, "lon": 83.133741, "arr": 28, "dep": 28}, {"code": "KLD", "name": "Khalilabad", "lat": 26.77453, "lon": 83.055073, "arr": 38, "dep": 40}, {"code": "CRV", "name": "Chureb", "lat": 26.782155, "lon": 82.97763599999999, "arr": 48, "dep": 48}, {"code": "MND", "name": "Munderwa", "lat": 26.776435, "lon": 82.903373, "arr": 55, "dep": 55}, {"code": "BST", "name": "Basti", "lat": 26.815678, "lon": 82.77005899999999, "arr": 70, "dep": 75}, {"code": "GOVR", "name": "Govindnagar", "lat": 26.864223000000003, "lon": 82.707468, "arr": 80, "dep": 80}, {"code": "TH", "name": "Tinich", "lat": 26.882281000000003, "lon": 82.639707, "arr": 86, "dep": 86}, {"code": "GAUR", "name": "Gaur", "lat": 26.913411, "lon": 82.56115799999999, "arr": 92, "dep": 92}, {"code": "BV", "name": "Babhnan", "lat": 26.938525000000002, "lon": 82.500127, "arr": 98, "dep": 98}, {"code": "BNGY", "name": "Bahman Jyotia", "lat": 26.9662637829, "lon": 82.4273550012, "arr": 99, "dep": 99}, {"code": "SNC", "name": "S Narayan Chpla", "lat": 26.9810021017, "lon": 82.3961659851, "arr": 104, "dep": 104}, {"code": "MSW", "name": "Maskanwa", "lat": 27.0013792301, "lon": 82.3597396039, "arr": 109, "dep": 109}, {"code": "LKNR", "name": "Lakhpat Nagar", "lat": 27.0276257858, "lon": 82.2775887885, "arr": 116, "dep": 116}, {"code": "MUR", "name": "Mankapur Jn", "lat": 27.039058, "lon": 82.227648, "arr": 120, "dep": 120}, {"code": "JLHI", "name": "Jhilahi", "lat": 27.072604043299997, "lon": 82.17287785639999, "arr": 122, "dep": 122}, {"code": "MOTG", "name": "Motiganj", "lat": 27.101387, "lon": 82.103635, "arr": 129, "dep": 129}, {"code": "BRCK", "name": "Baruachak", "lat": 27.122672, "lon": 82.055181, "arr": 135, "dep": 135}, {"code": "GD", "name": "Gonda Jn", "lat": 27.154613, "lon": 81.97815200000001, "arr": 140, "dep": 145}, {"code": "GDK", "name": "Gonda Kachahri", "lat": 27.1402272205, "lon": 81.93402688110001, "arr": 152, "dep": 152}, {"code": "KTHL", "name": "Kathola", "lat": 27.1465555756, "lon": 81.8556626477, "arr": 174, "dep": 174}, {"code": "MIR", "name": "Maijapur", "lat": 27.141734, "lon": 81.773788, "arr": 176, "dep": 176}, {"code": "KSR", "name": "Kasturi", "lat": 27.139983, "lon": 81.728838, "arr": 180, "dep": 180}, {"code": "CLJ", "name": "Colonelganj", "lat": 27.137698, "lon": 81.69417800000001, "arr": 185, "dep": 185}, {"code": "SUJ", "name": "Sarju", "lat": 27.111885, "lon": 81.648076, "arr": 194, "dep": 194}, {"code": "JLD", "name": "Jarwal Road", "lat": 27.120389, "lon": 81.540406, "arr": 209, "dep": 209}, {"code": "GHT", "name": "Ghaghara Ghat", "lat": 27.1026834977, "lon": 81.5033135022, "arr": 214, "dep": 214}, {"code": "CKG", "name": "Chowka Ghat", "lat": 27.100002, "lon": 81.449932, "arr": 222, "dep": 222}, {"code": "BUW", "name": "Burhwal", "lat": 27.087081, "lon": 81.39016, "arr": 231, "dep": 231}, {"code": "BUR", "name": "Bindaura", "lat": 27.0210232397, "lon": 81.3252031305, "arr": 237, "dep": 237}, {"code": "RFR", "name": "Rafinagar", "lat": 26.994136282600003, "lon": 81.2820328021, "arr": 242, "dep": 242}, {"code": "JBR", "name": "Jahangirabad Road", "lat": 26.973936860000002, "lon": 81.2472830347, "arr": 254, "dep": 254}, {"code": "BBK", "name": "Barabanki Jn", "lat": 26.935335, "lon": 81.18104, "arr": 269, "dep": 269}, {"code": "SFH", "name": "Safedabad", "lat": 26.8978573678, "lon": 81.1166012347, "arr": 280, "dep": 280}, {"code": "JRR", "name": "Jugaur", "lat": 26.881922122, "lon": 81.08856127690001, "arr": 284, "dep": 284}, {"code": "ML", "name": "Malhour", "lat": 26.8534491635, "lon": 81.0404752448, "arr": 292, "dep": 292}, {"code": "LKO", "name": "Lucknow", "lat": 26.830675, "lon": 80.925291, "arr": 305, "dep": 315}, {"code": "LJN", "name": "Lucknow Jn", "lat": 26.831967000000002, "lon": 80.91858699999999, "arr": 315, "dep": 315}, {"code": "MKG", "name": "Manak Nagar", "lat": 26.810176, "lon": 80.890615, "arr": 320, "dep": 320}, {"code": "AMS", "name": "Amausi", "lat": 26.77443, "lon": 80.841544, "arr": 326, "dep": 326}, {"code": "POF", "name": "Piparsand", "lat": 26.743403999999998, "lon": 80.798664, "arr": 332, "dep": 332}, {"code": "HRN", "name": "Harauni", "lat": 26.70651, "lon": 80.74800300000001, "arr": 338, "dep": 338}, {"code": "JTU", "name": "Jaitipur", "lat": 26.6635672889, "lon": 80.68894609920001, "arr": 343, "dep": 343}, {"code": "KVX", "name": "Kusumbhi", "lat": 26.639853447100002, "lon": 80.6542605011, "arr": 348, "dep": 348}, {"code": "AJ", "name": "Ajgain", "lat": 26.61721, "lon": 80.62098800000001, "arr": 354, "dep": 354}, {"code": "SIC", "name": "Sonik", "lat": 26.586191, "lon": 80.559833, "arr": 360, "dep": 360}, {"code": "ON", "name": "Unnao Jn", "lat": 26.548354, "lon": 80.486199, "arr": 368, "dep": 370}, {"code": "MGW", "name": "Magarwara", "lat": 26.523705, "lon": 80.428892, "arr": 384, "dep": 384}, {"code": "CPB", "name": "Kanpur Bridge Left Bank", "lat": 26.477460999999998, "lon": 80.379316, "arr": 401, "dep": 401}, {"code": "CNB", "name": "Kanpur Central", "lat": 26.454240000000002, "lon": 80.350966, "arr": 408, "dep": 413}, {"code": "GOY", "name": "Govindpuri", "lat": 26.454423, "lon": 80.313203, "arr": 416, "dep": 416}, {"code": "PNK", "name": "Panki", "lat": 26.459172000000002, "lon": 80.236441, "arr": 423, "dep": 423}, {"code": "BPU", "name": "Bhaupur", "lat": 26.46811536, "lon": 80.12429014, "arr": 433, "dep": 433}, {"code": "MTO", "name": "Maitha", "lat": 26.476492, "lon": 80.025181, "arr": 441, "dep": 441}, {"code": "RMW", "name": "Roshan Mau", "lat": 26.479318, "lon": 79.984729, "arr": 445, "dep": 445}, {"code": "RURA", "name": "Rura", "lat": 26.485377, "lon": 79.908216, "arr": 451, "dep": 451}, {"code": "AAP", "name": "Ambiapur", "lat": 26.515363999999998, "lon": 79.826878, "arr": 459, "dep": 459}, {"code": "JJK", "name": "Jhinjhak", "lat": 26.554994, "lon": 79.734225, "arr": 468, "dep": 468}, {"code": "PJY", "name": "Para Jani Halt", "lat": 26.596933, "lon": 79.634896, "arr": 473, "dep": 473}, {"code": "KNS", "name": "Kanchausi", "lat": 26.59792371, "lon": 79.6354260596, "arr": 485, "dep": 485}, {"code": "PHD", "name": "Phaphund", "lat": 26.632118317699998, "lon": 79.5542552124, "arr": 491, "dep": 491}, {"code": "PATA", "name": "Pata", "lat": 26.6666191003, "lon": 79.4794183441, "arr": 496, "dep": 496}, {"code": "ULD", "name": "Achalda", "lat": 26.701949, "lon": 79.404392, "arr": 500, "dep": 500}, {"code": "GHSR", "name": "Ghasara Halt", "lat": 26.72284, "lon": 79.360808, "arr": 503, "dep": 503}, {"code": "SHW", "name": "Samhon", "lat": 26.734186, "lon": 79.320694, "arr": 507, "dep": 507}, {"code": "BNT", "name": "Bharthana", "lat": 26.7502248, "lon": 79.2163612, "arr": 516, "dep": 516}, {"code": "EKL", "name": "Ekdil", "lat": 26.76628, "lon": 79.116455, "arr": 525, "dep": 525}, {"code": "ETW", "name": "Etawah", "lat": 26.785970000000002, "lon": 79.021502, "arr": 534, "dep": 534}, {"code": "SB", "name": "Sarai Bhopat", "lat": 26.837847, "lon": 78.94470899999999, "arr": 541, "dep": 541}, {"code": "JGR", "name": "Jaswantnagar", "lat": 26.872978000000003, "lon": 78.893731, "arr": 547, "dep": 547}, {"code": "BBL", "name": "Balrai", "lat": 26.9205023929, "lon": 78.8237102228, "arr": 558, "dep": 558}, {"code": "BDN", "name": "Bhadan", "lat": 26.9793918, "lon": 78.73749459999999, "arr": 564, "dep": 564}, {"code": "KAA", "name": "Kaurara", "lat": 27.029, "lon": 78.664813, "arr": 572, "dep": 572}, {"code": "SKB", "name": "Shikohabad Jn", "lat": 27.085686, "lon": 78.57495499999999, "arr": 582, "dep": 582}, {"code": "MNR", "name": "Makkhanpur", "lat": 27.119485, "lon": 78.4715, "arr": 590, "dep": 590}, {"code": "FZD", "name": "Firozabad", "lat": 27.147415, "lon": 78.386691, "arr": 599, "dep": 599}, {"code": "HNG", "name": "Hirangaon", "lat": 27.175703000000002, "lon": 78.31461900000001, "arr": 604, "dep": 604}, {"code": "TDL", "name": "Tundla Jn", "lat": 27.207747, "lon": 78.233285, "arr": 613, "dep": 613}, {"code": "BRN", "name": "Barhan", "lat": 27.32891, "lon": 78.19231699999999, "arr": 626, "dep": 626}, {"code": "CMR", "name": "Chamrola", "lat": 27.393031999999998, "lon": 78.180143, "arr": 632, "dep": 632}, {"code": "JLS", "name": "Jalesar Road", "lat": 27.44546, "lon": 78.16993, "arr": 637, "dep": 637}, {"code": "PORA", "name": "Pora", "lat": 27.532025, "lon": 78.154207, "arr": 646, "dep": 646}, {"code": "HRS", "name": "Hathras Jn", "lat": 27.62483, "lon": 78.13706699999999, "arr": 655, "dep": 655}, {"code": "SNS", "name": "Sasni", "lat": 27.704263607599998, "lon": 78.1224601752, "arr": 664, "dep": 664}, {"code": "MXK", "name": "Mandrak", "lat": 27.7686349988, "lon": 78.1102865904, "arr": 669, "dep": 669}, {"code": "DAQ", "name": "Daud Khan", "lat": 27.830504, "lon": 78.09879699999999, "arr": 675, "dep": 675}, {"code": "ALJN", "name": "Aligarh Jn", "lat": 27.889584, "lon": 78.074559, "arr": 681, "dep": 681}, {"code": "MWUE", "name": "Mahrawal", "lat": 27.937875000000002, "lon": 78.04247000000001, "arr": 686, "dep": 686}, {"code": "KLA", "name": "Kulwa", "lat": 27.982509, "lon": 78.007062, "arr": 691, "dep": 691}, {"code": "SOM", "name": "Somna", "lat": 28.052674, "lon": 77.948193, "arr": 700, "dep": 700}, {"code": "DAR", "name": "Danwar", "lat": 28.129968509999998, "lon": 77.88391252, "arr": 709, "dep": 709}, {"code": "KAMP", "name": "Kamalpur", "lat": 28.182673, "lon": 77.83998100000001, "arr": 715, "dep": 715}, {"code": "KRJ", "name": "Khurja Jn", "lat": 28.206407000000002, "lon": 77.81903999999999, "arr": 718, "dep": 718}, {"code": "SKQ", "name": "Sikandarpur", "lat": 28.247759000000002, "lon": 77.783931, "arr": 723, "dep": 723}, {"code": "GNRL", "name": "Gangraul", "lat": 28.28297, "lon": 77.75473000000001, "arr": 726, "dep": 726}, {"code": "CHL", "name": "Chola", "lat": 28.31216512, "lon": 77.72940894, "arr": 731, "dep": 731}, {"code": "WAIR", "name": "Wair", "lat": 28.347255, "lon": 77.69926699999999, "arr": 735, "dep": 735}, {"code": "DKDE", "name": "Dankaur", "lat": 28.415313, "lon": 77.64321100000001, "arr": 743, "dep": 743}, {"code": "AJR", "name": "Ajaibpur", "lat": 28.4728347205, "lon": 77.59373730349999, "arr": 750, "dep": 750}, {"code": "BRKY", "name": "Boraki", "lat": 28.507907999999997, "lon": 77.56361700000001, "arr": 754, "dep": 754}, {"code": "DER", "name": "Dadri", "lat": 28.537940000000003, "lon": 77.537422, "arr": 758, "dep": 758}, {"code": "MIU", "name": "Maripat", "lat": 28.586886, "lon": 77.495428, "arr": 764, "dep": 764}, {"code": "GZB", "name": "Ghaziabad", "lat": 28.649702, "lon": 77.431099, "arr": 773, "dep": 773}, {"code": "SBB", "name": "Sahibabad", "lat": 28.674037, "lon": 77.364182, "arr": 779, "dep": 779}, {"code": "CNJ", "name": "Chander Nagar", "lat": 28.662871000000003, "lon": 77.33120100000001, "arr": 782, "dep": 782}, {"code": "ANVT", "name": "Anand Vihar Trm", "lat": 28.650503565399998, "lon": 77.31521255, "arr": 784, "dep": 784}, {"code": "ANVR", "name": "Anand Vihar", "lat": 28.6486144, "lon": 77.3140236, "arr": 784, "dep": 784}, {"code": "TKJ", "name": "Tilak Bridge", "lat": 28.627633, "lon": 77.237995, "arr": 790, "dep": 790}, {"code": "CSB", "name": "Shivaji Bridge", "lat": 28.634101, "lon": 77.226612, "arr": 790, "dep": 790}, {"code": "NDLS", "name": "New Delhi", "lat": 28.642314, "lon": 77.22000399999999, "arr": 790, "dep": 805}, {"code": "DSB", "name": "Delhi Sadar Bazar", "lat": 28.658656, "lon": 77.216852, "arr": 811, "dep": 811}, {"code": "DKZ", "name": "Delhi Kishanganj", "lat": 28.664731999999997, "lon": 77.201256, "arr": 818, "dep": 818}, {"code": "DEE", "name": "Delhi Sarai Rohilla", "lat": 28.662992, "lon": 77.187106, "arr": 823, "dep": 823}, {"code": "DBSI", "name": "Daya Basti", "lat": 28.667329000000002, "lon": 77.17138999999999, "arr": 827, "dep": 827}, {"code": "SSB", "name": "Shakurbasti", "lat": 28.680227328700003, "lon": 77.1299115857, "arr": 841, "dep": 843}, {"code": "MGLP", "name": "Mangolpuri", "lat": 28.6832457826, "lon": 77.0905744531, "arr": 849, "dep": 849}, {"code": "NNO", "name": "Nangloi", "lat": 28.686261000000002, "lon": 77.05696599999999, "arr": 852, "dep": 854}, {"code": "MQC", "name": "Mundka", "lat": 28.6884911989, "lon": 77.0285688654, "arr": 857, "dep": 857}, {"code": "GHE", "name": "Ghevra", "lat": 28.691982000000003, "lon": 76.99853599999999, "arr": 859, "dep": 859}, {"code": "BGZ", "name": "Bahadurgarh", "lat": 28.700863000000002, "lon": 76.930886, "arr": 866, "dep": 868}, {"code": "ASE", "name": "Asaudah", "lat": 28.73653776, "lon": 76.85877285, "arr": 879, "dep": 879}, {"code": "ROHN", "name": "Rohednagar Halt", "lat": 28.7611280103, "lon": 76.8140929907, "arr": 886, "dep": 886}, {"code": "SPZ", "name": "Sampla", "lat": 28.781933000000002, "lon": 76.773299, "arr": 892, "dep": 892}, {"code": "ISM", "name": "Ismaila Haryana", "lat": 28.796977000000002, "lon": 76.74656300000001, "arr": 897, "dep": 897}, {"code": "KRZ", "name": "Kharawar", "lat": 28.83154, "lon": 76.681044, "arr": 907, "dep": 907}, {"code": "ABO", "name": "Asthal Bohar", "lat": 28.857765, "lon": 76.629155, "arr": 915, "dep": 915}, {"code": "ROK", "name": "Rohtak Jn", "lat": 28.890904, "lon": 76.57955000000001, "arr": 922, "dep": 925}, {"code": "LHLL", "name": "Lahli", "lat": 28.854316999999998, "lon": 76.44533799999999, "arr": 938, "dep": 938}, {"code": "KLNK", "name": "Kalanaur Kalan", "lat": 28.8349236, "lon": 76.389612, "arr": 944, "dep": 944}, {"code": "KHRK", "name": "Kharak", "lat": 28.83755, "lon": 76.308694, "arr": 952, "dep": 952}, {"code": "BMLL", "name": "Bamla", "lat": 28.832463999999998, "lon": 76.244079, "arr": 963, "dep": 963}, {"code": "BNWC", "name": "Bhiwani City", "lat": 28.825698499999998, "lon": 76.1442991, "arr": 966, "dep": 966}, {"code": "BNW", "name": "Bhiwani", "lat": 28.7984261, "lon": 76.1255797, "arr": 970, "dep": 990}, {"code": "BWK", "name": "Bawani Khera", "lat": 28.939509, "lon": 76.032707, "arr": 1007, "dep": 1007}, {"code": "JKZ", "name": "Jitakheri", "lat": 29.0117786412, "lon": 75.9873709528, "arr": 1015, "dep": 1015}, {"code": "HNS", "name": "Hansi", "lat": 29.088276999999998, "lon": 75.94724099999999, "arr": 1024, "dep": 1024}, {"code": "STD", "name": "Satrod", "lat": 29.108936, "lon": 75.82118, "arr": 1036, "dep": 1036}, {"code": "HSR", "name": "Hisar", "lat": 29.152341, "lon": 75.724305, "arr": 1045, "dep": 1045}]}
+{
+ "number": "12555",
+ "name": "Gorakhdham SF Express",
+ "origin_dep": "16:20",
+ "run_days": [
+  "mon",
+  "tue",
+  "wed",
+  "thu",
+  "fri",
+  "sat",
+  "sun"
+ ],
+ "source": "RailRadar API, fetched 2026-12-18",
+ "points": [
+  {
+   "code": "GKP",
+   "name": "Gorakhpur Jn",
+   "lat": 26.75989,
+   "lon": 83.38194,
+   "arr": 0,
+   "dep": 0,
+   "km": 0,
+   "halt": true
+  },
+  {
+   "code": "DMG",
+   "name": "Domingarh",
+   "lat": 26.76474,
+   "lon": 83.34126,
+   "arr": 4,
+   "dep": 4,
+   "km": 4.1,
+   "halt": false
+  },
+  {
+   "code": "JTB",
+   "name": "Jagatbela",
+   "lat": 26.77198,
+   "lon": 83.27811,
+   "arr": 11,
+   "dep": 11,
+   "km": 10.8,
+   "halt": false
+  },
+  {
+   "code": "SWA",
+   "name": "Sahjanwa",
+   "lat": 26.763743,
+   "lon": 83.215175,
+   "arr": 17,
+   "dep": 17,
+   "km": 17.2,
+   "halt": false
+  },
+  {
+   "code": "SIPR",
+   "name": "Sihapar",
+   "lat": 26.7584,
+   "lon": 83.16546,
+   "arr": 22,
+   "dep": 22,
+   "km": 22.1,
+   "halt": false
+  },
+  {
+   "code": "MHH",
+   "name": "Maghar",
+   "lat": 26.74998,
+   "lon": 83.13361,
+   "arr": 25,
+   "dep": 25,
+   "km": 25.4,
+   "halt": false
+  },
+  {
+   "code": "KLD",
+   "name": "Khalilabad",
+   "lat": 26.77503,
+   "lon": 83.05516,
+   "arr": 34,
+   "dep": 36,
+   "km": 33.9,
+   "halt": true
+  },
+  {
+   "code": "CRV",
+   "name": "Chureb",
+   "lat": 26.78259,
+   "lon": 82.97821,
+   "arr": 42,
+   "dep": 42,
+   "km": 41.7,
+   "halt": false
+  },
+  {
+   "code": "MND",
+   "name": "Munderwa",
+   "lat": 26.77677,
+   "lon": 82.90363,
+   "arr": 48,
+   "dep": 48,
+   "km": 49.2,
+   "halt": false
+  },
+  {
+   "code": "ORW",
+   "name": "Orwara",
+   "lat": 26.798582,
+   "lon": 82.843383,
+   "arr": 53,
+   "dep": 53,
+   "km": 55.9,
+   "halt": false
+  },
+  {
+   "code": "BST",
+   "name": "Basti",
+   "lat": 26.81565,
+   "lon": 82.76918,
+   "arr": 59,
+   "dep": 62,
+   "km": 63.5,
+   "halt": true
+  },
+  {
+   "code": "GOVR",
+   "name": "Govindnagar",
+   "lat": 26.85324,
+   "lon": 82.7218,
+   "arr": 67,
+   "dep": 67,
+   "km": 69.9,
+   "halt": false
+  },
+  {
+   "code": "TH",
+   "name": "Tinich",
+   "lat": 26.878391,
+   "lon": 82.648457,
+   "arr": 73,
+   "dep": 73,
+   "km": 78.2,
+   "halt": false
+  },
+  {
+   "code": "GAUR",
+   "name": "Gaur",
+   "lat": 26.90929,
+   "lon": 82.57235,
+   "arr": 80,
+   "dep": 80,
+   "km": 86.5,
+   "halt": false
+  },
+  {
+   "code": "BV",
+   "name": "Babhnan",
+   "lat": 26.937783,
+   "lon": 82.501627,
+   "arr": 86,
+   "dep": 88,
+   "km": 94.2,
+   "halt": true
+  },
+  {
+   "code": "PATI",
+   "name": "Parsa Tewari",
+   "lat": 26.95783,
+   "lon": 82.44869,
+   "arr": 93,
+   "dep": 93,
+   "km": 99.9,
+   "halt": false
+  },
+  {
+   "code": "BNGY",
+   "name": "Babhanjyotiya Halt",
+   "lat": 26.967736,
+   "lon": 82.425282,
+   "arr": 95,
+   "dep": 95,
+   "km": 102.5,
+   "halt": false
+  },
+  {
+   "code": "SNC",
+   "name": "S Narayan Chhapia",
+   "lat": 26.980853,
+   "lon": 82.395968,
+   "arr": 98,
+   "dep": 98,
+   "km": 105.7,
+   "halt": false
+  },
+  {
+   "code": "MSW",
+   "name": "Maskanwa",
+   "lat": 27.001482,
+   "lon": 82.359187,
+   "arr": 101,
+   "dep": 101,
+   "km": 110,
+   "halt": false
+  },
+  {
+   "code": "LKNR",
+   "name": "Lakhpat Nagar",
+   "lat": 27.027517,
+   "lon": 82.27927,
+   "arr": 108,
+   "dep": 108,
+   "km": 118.7,
+   "halt": false
+  },
+  {
+   "code": "MUR",
+   "name": "Mankapur Jn",
+   "lat": 27.03952,
+   "lon": 82.22677,
+   "arr": 113,
+   "dep": 115,
+   "km": 124.2,
+   "halt": true
+  },
+  {
+   "code": "JLHI",
+   "name": "Jhilahi",
+   "lat": 27.06882,
+   "lon": 82.17802,
+   "arr": 122,
+   "dep": 122,
+   "km": 130,
+   "halt": false
+  },
+  {
+   "code": "MOTG",
+   "name": "Motiganj",
+   "lat": 27.09683,
+   "lon": 82.11525,
+   "arr": 131,
+   "dep": 131,
+   "km": 137,
+   "halt": false
+  },
+  {
+   "code": "BRCK",
+   "name": "Barua Chak",
+   "lat": 27.12513,
+   "lon": 82.04929,
+   "arr": 140,
+   "dep": 140,
+   "km": 144.3,
+   "halt": false
+  },
+  {
+   "code": "GD",
+   "name": "Gonda Jn",
+   "lat": 27.154459,
+   "lon": 81.977354,
+   "arr": 150,
+   "dep": 155,
+   "km": 152.1,
+   "halt": true
+  },
+  {
+   "code": "GDK",
+   "name": "Gonda Kachahri",
+   "lat": 27.14034,
+   "lon": 81.93422,
+   "arr": 160,
+   "dep": 160,
+   "km": 157,
+   "halt": false
+  },
+  {
+   "code": "KTHL",
+   "name": "Kathola",
+   "lat": 27.143713,
+   "lon": 81.871183,
+   "arr": 167,
+   "dep": 167,
+   "km": 163.3,
+   "halt": false
+  },
+  {
+   "code": "MIR",
+   "name": "Maijapur",
+   "lat": 27.14392,
+   "lon": 81.80547,
+   "arr": 175,
+   "dep": 175,
+   "km": 169.9,
+   "halt": false
+  },
+  {
+   "code": "KSR",
+   "name": "Kasturi",
+   "lat": 27.140918,
+   "lon": 81.751847,
+   "arr": 180,
+   "dep": 180,
+   "km": 175.2,
+   "halt": false
+  },
+  {
+   "code": "CLJ",
+   "name": "Colonelganj",
+   "lat": 27.13764,
+   "lon": 81.693468,
+   "arr": 187,
+   "dep": 187,
+   "km": 181,
+   "halt": false
+  },
+  {
+   "code": "SUJ",
+   "name": "Sarju",
+   "lat": 27.111783,
+   "lon": 81.634778,
+   "arr": 195,
+   "dep": 195,
+   "km": 188.6,
+   "halt": false
+  },
+  {
+   "code": "JLD",
+   "name": "Jarwal Road",
+   "lat": 27.120665,
+   "lon": 81.540632,
+   "arr": 205,
+   "dep": 205,
+   "km": 198.1,
+   "halt": false
+  },
+  {
+   "code": "GHT",
+   "name": "Ghaghara Ghat",
+   "lat": 27.10224,
+   "lon": 81.503065,
+   "arr": 210,
+   "dep": 210,
+   "km": 202.5,
+   "halt": false
+  },
+  {
+   "code": "CKG",
+   "name": "Chowka Ghat",
+   "lat": 27.10048,
+   "lon": 81.44918,
+   "arr": 216,
+   "dep": 216,
+   "km": 208,
+   "halt": false
+  },
+  {
+   "code": "BUW",
+   "name": "Burhwal Jn",
+   "lat": 27.08475,
+   "lon": 81.38821,
+   "arr": 223,
+   "dep": 223,
+   "km": 214.5,
+   "halt": false
+  },
+  {
+   "code": "BUR",
+   "name": "Bindaura",
+   "lat": 27.02127,
+   "lon": 81.325554,
+   "arr": 234,
+   "dep": 234,
+   "km": 223.9,
+   "halt": false
+  },
+  {
+   "code": "RFR",
+   "name": "Rafinagar",
+   "lat": 27.002228,
+   "lon": 81.296135,
+   "arr": 238,
+   "dep": 238,
+   "km": 227.5,
+   "halt": false
+  },
+  {
+   "code": "JBR",
+   "name": "Jahangirabad Rj",
+   "lat": 26.97416,
+   "lon": 81.24764,
+   "arr": 244,
+   "dep": 244,
+   "km": 233.3,
+   "halt": false
+  },
+  {
+   "code": "BBK",
+   "name": "Barabanki Jn",
+   "lat": 26.93424,
+   "lon": 81.17913,
+   "arr": 253,
+   "dep": 255,
+   "km": 241.4,
+   "halt": true
+  },
+  {
+   "code": "SFH",
+   "name": "Safedabad",
+   "lat": 26.9019,
+   "lon": 81.1233,
+   "arr": 265,
+   "dep": 265,
+   "km": 248,
+   "halt": false
+  },
+  {
+   "code": "JRR",
+   "name": "Jugaur",
+   "lat": 26.8794,
+   "lon": 81.0851,
+   "arr": 273,
+   "dep": 273,
+   "km": 252.5,
+   "halt": false
+  },
+  {
+   "code": "ML",
+   "name": "Malhour",
+   "lat": 26.85509,
+   "lon": 81.04296,
+   "arr": 281,
+   "dep": 281,
+   "km": 257.5,
+   "halt": false
+  },
+  {
+   "code": "LBH",
+   "name": "Dilkusha Cabin",
+   "lat": 26.831567,
+   "lon": 80.96141,
+   "arr": 294,
+   "dep": 294,
+   "km": 266,
+   "halt": false
+  },
+  {
+   "code": "LKO",
+   "name": "Lucknow Charbagh",
+   "lat": 26.83007,
+   "lon": 80.92448,
+   "arr": 300,
+   "dep": 310,
+   "km": 269.7,
+   "halt": true
+  },
+  {
+   "code": "LNWT",
+   "name": "Lko Alambagh W Cabin",
+   "lat": 26.8289,
+   "lon": 80.9091,
+   "arr": 312,
+   "dep": 312,
+   "km": 271.3,
+   "halt": false
+  },
+  {
+   "code": "MKG",
+   "name": "Manak Nagar",
+   "lat": 26.8106,
+   "lon": 80.89095,
+   "arr": 316,
+   "dep": 316,
+   "km": 274.4,
+   "halt": false
+  },
+  {
+   "code": "AMS",
+   "name": "Amausi",
+   "lat": 26.77479,
+   "lon": 80.84168,
+   "arr": 323,
+   "dep": 323,
+   "km": 280.7,
+   "halt": false
+  },
+  {
+   "code": "POF",
+   "name": "Piparsand",
+   "lat": 26.7419,
+   "lon": 80.79676,
+   "arr": 330,
+   "dep": 330,
+   "km": 286.5,
+   "halt": false
+  },
+  {
+   "code": "HRN",
+   "name": "Harauni",
+   "lat": 26.70637,
+   "lon": 80.74785,
+   "arr": 338,
+   "dep": 338,
+   "km": 292.7,
+   "halt": false
+  },
+  {
+   "code": "JTU",
+   "name": "Jaitipur",
+   "lat": 26.6631,
+   "lon": 80.68862,
+   "arr": 347,
+   "dep": 347,
+   "km": 300.3,
+   "halt": false
+  },
+  {
+   "code": "KVX",
+   "name": "Kusumbhi",
+   "lat": 26.63936,
+   "lon": 80.65394,
+   "arr": 352,
+   "dep": 352,
+   "km": 304.7,
+   "halt": false
+  },
+  {
+   "code": "AJ",
+   "name": "Ajgain",
+   "lat": 26.61745,
+   "lon": 80.62127,
+   "arr": 357,
+   "dep": 357,
+   "km": 308.8,
+   "halt": false
+  },
+  {
+   "code": "SIC",
+   "name": "Sonik",
+   "lat": 26.58574,
+   "lon": 80.55931,
+   "arr": 366,
+   "dep": 366,
+   "km": 315.9,
+   "halt": false
+  },
+  {
+   "code": "ON",
+   "name": "Unnao Jn",
+   "lat": 26.54888,
+   "lon": 80.48651,
+   "arr": 376,
+   "dep": 378,
+   "km": 324.2,
+   "halt": true
+  },
+  {
+   "code": "MGW",
+   "name": "Magarwara",
+   "lat": 26.524512,
+   "lon": 80.430865,
+   "arr": 392,
+   "dep": 392,
+   "km": 330.4,
+   "halt": false
+  },
+  {
+   "code": "CPB",
+   "name": "Kanpur Bge L Bk",
+   "lat": 26.476734,
+   "lon": 80.379195,
+   "arr": 409,
+   "dep": 409,
+   "km": 337.8,
+   "halt": false
+  },
+  {
+   "code": "CNB",
+   "name": "Kanpur Central",
+   "lat": 26.454617,
+   "lon": 80.350559,
+   "arr": 418,
+   "dep": 423,
+   "km": 341.7,
+   "halt": true
+  },
+  {
+   "code": "GMC",
+   "name": "Kanpur Goods Marshal",
+   "lat": 26.452144,
+   "lon": 80.339866,
+   "arr": 424,
+   "dep": 424,
+   "km": 342.9,
+   "halt": false
+  },
+  {
+   "code": "GOY",
+   "name": "Govindpuri",
+   "lat": 26.45387,
+   "lon": 80.31279,
+   "arr": 426,
+   "dep": 426,
+   "km": 345.6,
+   "halt": false
+  },
+  {
+   "code": "PNKD",
+   "name": "Panki Dham",
+   "lat": 26.459725,
+   "lon": 80.238383,
+   "arr": 432,
+   "dep": 432,
+   "km": 353,
+   "halt": false
+  },
+  {
+   "code": "BPU",
+   "name": "Bhaupur",
+   "lat": 26.46857,
+   "lon": 80.12517,
+   "arr": 441,
+   "dep": 441,
+   "km": 364.3,
+   "halt": false
+  },
+  {
+   "code": "MTO",
+   "name": "Maitha",
+   "lat": 26.4763,
+   "lon": 80.02507,
+   "arr": 449,
+   "dep": 449,
+   "km": 374.3,
+   "halt": false
+  },
+  {
+   "code": "RMW",
+   "name": "Roshan Mau",
+   "lat": 26.47939,
+   "lon": 79.98488,
+   "arr": 452,
+   "dep": 452,
+   "km": 378.4,
+   "halt": false
+  },
+  {
+   "code": "PTRA",
+   "name": "Patra",
+   "lat": 26.48137,
+   "lon": 79.95869,
+   "arr": 454,
+   "dep": 454,
+   "km": 381,
+   "halt": false
+  },
+  {
+   "code": "RURA",
+   "name": "Rura",
+   "lat": 26.48523,
+   "lon": 79.90818,
+   "arr": 458,
+   "dep": 458,
+   "km": 386,
+   "halt": false
+  },
+  {
+   "code": "AAP",
+   "name": "Ambiapur",
+   "lat": 26.51504,
+   "lon": 79.82674,
+   "arr": 465,
+   "dep": 465,
+   "km": 394.8,
+   "halt": false
+  },
+  {
+   "code": "JJK",
+   "name": "Jhinjhak",
+   "lat": 26.55466,
+   "lon": 79.73495,
+   "arr": 474,
+   "dep": 474,
+   "km": 405,
+   "halt": false
+  },
+  {
+   "code": "PJY",
+   "name": "Para Jani Halt",
+   "lat": 26.57724,
+   "lon": 79.68239,
+   "arr": 478,
+   "dep": 478,
+   "km": 410.8,
+   "halt": false
+  },
+  {
+   "code": "KNS",
+   "name": "Kanchausi",
+   "lat": 26.59774,
+   "lon": 79.6345,
+   "arr": 482,
+   "dep": 482,
+   "km": 416.1,
+   "halt": false
+  },
+  {
+   "code": "PHD",
+   "name": "Phaphund",
+   "lat": 26.63214,
+   "lon": 79.55459,
+   "arr": 489,
+   "dep": 489,
+   "km": 424.9,
+   "halt": false
+  },
+  {
+   "code": "PATA",
+   "name": "Pata",
+   "lat": 26.66698,
+   "lon": 79.4795,
+   "arr": 496,
+   "dep": 496,
+   "km": 433.3,
+   "halt": false
+  },
+  {
+   "code": "ULD",
+   "name": "Achalda",
+   "lat": 26.70202,
+   "lon": 79.40416,
+   "arr": 503,
+   "dep": 503,
+   "km": 441.7,
+   "halt": false
+  },
+  {
+   "code": "GHSR",
+   "name": "Ghasara Halt",
+   "lat": 26.72447,
+   "lon": 79.35575,
+   "arr": 507,
+   "dep": 507,
+   "km": 447.1,
+   "halt": false
+  },
+  {
+   "code": "SHW",
+   "name": "Samhon",
+   "lat": 26.73431,
+   "lon": 79.32076,
+   "arr": 510,
+   "dep": 510,
+   "km": 450.8,
+   "halt": false
+  },
+  {
+   "code": "BNT",
+   "name": "Bharthana",
+   "lat": 26.7506,
+   "lon": 79.21697,
+   "arr": 519,
+   "dep": 519,
+   "km": 461.3,
+   "halt": false
+  },
+  {
+   "code": "EKL",
+   "name": "Ekdil",
+   "lat": 26.76598,
+   "lon": 79.11879,
+   "arr": 527,
+   "dep": 527,
+   "km": 471.2,
+   "halt": false
+  },
+  {
+   "code": "ETW",
+   "name": "Etawah Jn",
+   "lat": 26.78691,
+   "lon": 79.02157,
+   "arr": 534,
+   "dep": 534,
+   "km": 481.2,
+   "halt": false
+  },
+  {
+   "code": "SB",
+   "name": "Sarai Bhopat",
+   "lat": 26.831437,
+   "lon": 78.955131,
+   "arr": 541,
+   "dep": 541,
+   "km": 489.4,
+   "halt": false
+  },
+  {
+   "code": "JGR",
+   "name": "Jaswantnagar",
+   "lat": 26.87325,
+   "lon": 78.893764,
+   "arr": 547,
+   "dep": 547,
+   "km": 497.1,
+   "halt": false
+  },
+  {
+   "code": "BBL",
+   "name": "Balrai",
+   "lat": 26.920713,
+   "lon": 78.823946,
+   "arr": 554,
+   "dep": 554,
+   "km": 505.8,
+   "halt": false
+  },
+  {
+   "code": "BDN",
+   "name": "Bhadan",
+   "lat": 26.97914,
+   "lon": 78.73722,
+   "arr": 563,
+   "dep": 563,
+   "km": 516.6,
+   "halt": false
+  },
+  {
+   "code": "KAA",
+   "name": "Kaurara",
+   "lat": 27.02883,
+   "lon": 78.66434,
+   "arr": 570,
+   "dep": 570,
+   "km": 525.7,
+   "halt": false
+  },
+  {
+   "code": "SKB",
+   "name": "Shikohabad Jn",
+   "lat": 27.08633,
+   "lon": 78.57552,
+   "arr": 579,
+   "dep": 579,
+   "km": 536.6,
+   "halt": false
+  },
+  {
+   "code": "MNR",
+   "name": "Makkhanpur",
+   "lat": 27.115277,
+   "lon": 78.483136,
+   "arr": 587,
+   "dep": 587,
+   "km": 546.3,
+   "halt": false
+  },
+  {
+   "code": "FZD",
+   "name": "Firozabad",
+   "lat": 27.147599,
+   "lon": 78.386621,
+   "arr": 595,
+   "dep": 595,
+   "km": 556.5,
+   "halt": false
+  },
+  {
+   "code": "HNG",
+   "name": "Hirangaon",
+   "lat": 27.17556,
+   "lon": 78.31457,
+   "arr": 601,
+   "dep": 601,
+   "km": 564.2,
+   "halt": false
+  },
+  {
+   "code": "TDL",
+   "name": "Tundla Jn",
+   "lat": 27.20787,
+   "lon": 78.2339,
+   "arr": 608,
+   "dep": 608,
+   "km": 573,
+   "halt": false
+  },
+  {
+   "code": "MTI",
+   "name": "Mitawali",
+   "lat": 27.259233,
+   "lon": 78.204735,
+   "arr": 613,
+   "dep": 613,
+   "km": 579.9,
+   "halt": false
+  },
+  {
+   "code": "BRN",
+   "name": "Barhan Jn",
+   "lat": 27.32928,
+   "lon": 78.19175,
+   "arr": 620,
+   "dep": 620,
+   "km": 587.7,
+   "halt": false
+  },
+  {
+   "code": "CMR",
+   "name": "Chamrola",
+   "lat": 27.389513,
+   "lon": 78.180711,
+   "arr": 625,
+   "dep": 625,
+   "km": 594.5,
+   "halt": false
+  },
+  {
+   "code": "JLS",
+   "name": "Jalesar Road",
+   "lat": 27.446631,
+   "lon": 78.170061,
+   "arr": 630,
+   "dep": 630,
+   "km": 601,
+   "halt": false
+  },
+  {
+   "code": "PORA",
+   "name": "Pora",
+   "lat": 27.53084,
+   "lon": 78.15457,
+   "arr": 638,
+   "dep": 638,
+   "km": 610.5,
+   "halt": false
+  },
+  {
+   "code": "HRS",
+   "name": "Hathras Jn",
+   "lat": 27.624116,
+   "lon": 78.136927,
+   "arr": 646,
+   "dep": 646,
+   "km": 621,
+   "halt": false
+  },
+  {
+   "code": "SNS",
+   "name": "Sasni",
+   "lat": 27.7039,
+   "lon": 78.1225,
+   "arr": 653,
+   "dep": 653,
+   "km": 630,
+   "halt": false
+  },
+  {
+   "code": "MXK",
+   "name": "Mandrak",
+   "lat": 27.7692,
+   "lon": 78.1099,
+   "arr": 659,
+   "dep": 659,
+   "km": 637.3,
+   "halt": false
+  },
+  {
+   "code": "DAQ",
+   "name": "Daud Khan",
+   "lat": 27.8299,
+   "lon": 78.0986,
+   "arr": 665,
+   "dep": 665,
+   "km": 644.2,
+   "halt": false
+  },
+  {
+   "code": "ALJN",
+   "name": "Aligarh Jn",
+   "lat": 27.88938,
+   "lon": 78.07455,
+   "arr": 670,
+   "dep": 670,
+   "km": 651.3,
+   "halt": false
+  },
+  {
+   "code": "MWUE",
+   "name": "Mahrawal",
+   "lat": 27.9378,
+   "lon": 78.04214,
+   "arr": 675,
+   "dep": 675,
+   "km": 657.6,
+   "halt": false
+  },
+  {
+   "code": "KLA",
+   "name": "Kulwa",
+   "lat": 27.97939,
+   "lon": 78.01035,
+   "arr": 680,
+   "dep": 680,
+   "km": 663.2,
+   "halt": false
+  },
+  {
+   "code": "SOM",
+   "name": "Somna",
+   "lat": 28.05294,
+   "lon": 77.94827,
+   "arr": 688,
+   "dep": 688,
+   "km": 673.4,
+   "halt": false
+  },
+  {
+   "code": "DAR",
+   "name": "Danwar",
+   "lat": 28.126989,
+   "lon": 77.886208,
+   "arr": 696,
+   "dep": 696,
+   "km": 683.6,
+   "halt": false
+  },
+  {
+   "code": "KAMP",
+   "name": "Kamalpur",
+   "lat": 28.16325,
+   "lon": 77.85557,
+   "arr": 700,
+   "dep": 700,
+   "km": 688.6,
+   "halt": false
+  },
+  {
+   "code": "KRJ",
+   "name": "Khurja Jn",
+   "lat": 28.20729,
+   "lon": 77.8186,
+   "arr": 705,
+   "dep": 705,
+   "km": 694.7,
+   "halt": false
+  },
+  {
+   "code": "SKQ",
+   "name": "Sikandarpur",
+   "lat": 28.24755,
+   "lon": 77.78433,
+   "arr": 710,
+   "dep": 710,
+   "km": 700.3,
+   "halt": false
+  },
+  {
+   "code": "GNRL",
+   "name": "Gangraul Halt",
+   "lat": 28.2827,
+   "lon": 77.75463,
+   "arr": 714,
+   "dep": 714,
+   "km": 705.2,
+   "halt": false
+  },
+  {
+   "code": "CHL",
+   "name": "Chola",
+   "lat": 28.31247,
+   "lon": 77.72935,
+   "arr": 717,
+   "dep": 717,
+   "km": 709.3,
+   "halt": false
+  },
+  {
+   "code": "WAIR",
+   "name": "Wair",
+   "lat": 28.34895,
+   "lon": 77.69859,
+   "arr": 721,
+   "dep": 721,
+   "km": 714.4,
+   "halt": false
+  },
+  {
+   "code": "FPMP",
+   "name": "Fatehpur Makrandpur",
+   "lat": 28.37651,
+   "lon": 77.67519,
+   "arr": 724,
+   "dep": 724,
+   "km": 718.2,
+   "halt": false
+  },
+  {
+   "code": "DKDE",
+   "name": "Dankaur",
+   "lat": 28.41649,
+   "lon": 77.64122,
+   "arr": 728,
+   "dep": 728,
+   "km": 723.7,
+   "halt": false
+  },
+  {
+   "code": "AJR",
+   "name": "Ajaibpur",
+   "lat": 28.47289,
+   "lon": 77.5933,
+   "arr": 735,
+   "dep": 735,
+   "km": 731.6,
+   "halt": false
+  },
+  {
+   "code": "BRKY",
+   "name": "Boraki",
+   "lat": 28.50772,
+   "lon": 77.56374,
+   "arr": 738,
+   "dep": 738,
+   "km": 736.4,
+   "halt": false
+  },
+  {
+   "code": "DER",
+   "name": "Dadri",
+   "lat": 28.53874,
+   "lon": 77.53734,
+   "arr": 742,
+   "dep": 742,
+   "km": 740.7,
+   "halt": false
+  },
+  {
+   "code": "MIU",
+   "name": "Maripat",
+   "lat": 28.5875,
+   "lon": 77.49581,
+   "arr": 747,
+   "dep": 747,
+   "km": 747.5,
+   "halt": false
+  },
+  {
+   "code": "CYZ",
+   "name": "Chipyana Buzurg",
+   "lat": 28.626696,
+   "lon": 77.461757,
+   "arr": 752,
+   "dep": 752,
+   "km": 753,
+   "halt": false
+  },
+  {
+   "code": "GZB",
+   "name": "Ghaziabad",
+   "lat": 28.652901,
+   "lon": 77.428404,
+   "arr": 755,
+   "dep": 755,
+   "km": 757.3,
+   "halt": false
+  },
+  {
+   "code": "SBB",
+   "name": "Sahibabad",
+   "lat": 28.67408,
+   "lon": 77.36456,
+   "arr": 761,
+   "dep": 761,
+   "km": 764.1,
+   "halt": false
+  },
+  {
+   "code": "DSBP",
+   "name": "Delhi Shahdara B Panel",
+   "lat": 28.666,
+   "lon": 77.33521,
+   "arr": 763,
+   "dep": 763,
+   "km": 767.2,
+   "halt": false
+  },
+  {
+   "code": "CNJ",
+   "name": "Chander Nagar Halt",
+   "lat": 28.66147,
+   "lon": 77.3294,
+   "arr": 764,
+   "dep": 764,
+   "km": 768,
+   "halt": false
+  },
+  {
+   "code": "ANVR",
+   "name": "Anand Vihar",
+   "lat": 28.65056,
+   "lon": 77.3154,
+   "arr": 765,
+   "dep": 765,
+   "km": 769.8,
+   "halt": false
+  },
+  {
+   "code": "MWC",
+   "name": "Mandawali Chander Vihar Halt",
+   "lat": 28.62942,
+   "lon": 77.28837,
+   "arr": 768,
+   "dep": 768,
+   "km": 773.3,
+   "halt": false
+  },
+  {
+   "code": "TKJ",
+   "name": "Tilak Bridge",
+   "lat": 28.62796,
+   "lon": 77.23745,
+   "arr": 773,
+   "dep": 773,
+   "km": 779.7,
+   "halt": false
+  },
+  {
+   "code": "CSB",
+   "name": "Shivaji Bridge",
+   "lat": 28.63359,
+   "lon": 77.2262,
+   "arr": 774,
+   "dep": 774,
+   "km": 781,
+   "halt": false
+  },
+  {
+   "code": "NDLS",
+   "name": "New Delhi",
+   "lat": 28.64177,
+   "lon": 77.22027,
+   "arr": 775,
+   "dep": 790,
+   "km": 782.1,
+   "halt": true
+  },
+  {
+   "code": "DSB",
+   "name": "Sadar Bazar",
+   "lat": 28.65854,
+   "lon": 77.217,
+   "arr": 794,
+   "dep": 794,
+   "km": 784,
+   "halt": false
+  },
+  {
+   "code": "DKZ",
+   "name": "Delhi Kishan Ganj",
+   "lat": 28.66394,
+   "lon": 77.20113,
+   "arr": 798,
+   "dep": 798,
+   "km": 786.1,
+   "halt": false
+  },
+  {
+   "code": "VVKP",
+   "name": "Vivekanand Puri Halt",
+   "lat": 28.6644,
+   "lon": 77.18379,
+   "arr": 802,
+   "dep": 802,
+   "km": 787.9,
+   "halt": false
+  },
+  {
+   "code": "DBSI",
+   "name": "Dayabasti",
+   "lat": 28.666781,
+   "lon": 77.173192,
+   "arr": 803,
+   "dep": 803,
+   "km": 788.9,
+   "halt": false
+  },
+  {
+   "code": "SSB",
+   "name": "Shakurbasti",
+   "lat": 28.68048,
+   "lon": 77.12768,
+   "arr": 813,
+   "dep": 815,
+   "km": 793.7,
+   "halt": true
+  },
+  {
+   "code": "MGLP",
+   "name": "Mangolpuri",
+   "lat": 28.68366,
+   "lon": 77.09031,
+   "arr": 819,
+   "dep": 819,
+   "km": 797.3,
+   "halt": false
+  },
+  {
+   "code": "NNO",
+   "name": "Nangloi",
+   "lat": 28.68637,
+   "lon": 77.05735,
+   "arr": 823,
+   "dep": 825,
+   "km": 800.6,
+   "halt": true
+  },
+  {
+   "code": "MQC",
+   "name": "Mundka",
+   "lat": 28.68894,
+   "lon": 77.02903,
+   "arr": 827,
+   "dep": 827,
+   "km": 803.3,
+   "halt": false
+  },
+  {
+   "code": "GHE",
+   "name": "Ghevra",
+   "lat": 28.69158,
+   "lon": 76.99755,
+   "arr": 830,
+   "dep": 830,
+   "km": 806.4,
+   "halt": false
+  },
+  {
+   "code": "BGZ",
+   "name": "Bahadurgarh",
+   "lat": 28.701394,
+   "lon": 76.930388,
+   "arr": 836,
+   "dep": 838,
+   "km": 813.1,
+   "halt": true
+  },
+  {
+   "code": "ASE",
+   "name": "Asaudah",
+   "lat": 28.736608,
+   "lon": 76.859557,
+   "arr": 844,
+   "dep": 844,
+   "km": 821,
+   "halt": false
+  },
+  {
+   "code": "ROHN",
+   "name": "Rohednagar Halt",
+   "lat": 28.760887,
+   "lon": 76.813899,
+   "arr": 848,
+   "dep": 848,
+   "km": 826.3,
+   "halt": false
+  },
+  {
+   "code": "SPZ",
+   "name": "Sampla",
+   "lat": 28.783,
+   "lon": 76.77227,
+   "arr": 851,
+   "dep": 851,
+   "km": 831,
+   "halt": false
+  },
+  {
+   "code": "ISM",
+   "name": "Ismaila Haryana",
+   "lat": 28.79997,
+   "lon": 76.7399,
+   "arr": 854,
+   "dep": 854,
+   "km": 834.7,
+   "halt": false
+  },
+  {
+   "code": "KRZ",
+   "name": "Kharawar",
+   "lat": 28.831123,
+   "lon": 76.681104,
+   "arr": 859,
+   "dep": 859,
+   "km": 841.4,
+   "halt": false
+  },
+  {
+   "code": "ABO",
+   "name": "Asthal Bohar",
+   "lat": 28.858396,
+   "lon": 76.629296,
+   "arr": 863,
+   "dep": 863,
+   "km": 847.2,
+   "halt": false
+  },
+  {
+   "code": "ROK",
+   "name": "Rohtak Jn",
+   "lat": 28.890316,
+   "lon": 76.579912,
+   "arr": 868,
+   "dep": 870,
+   "km": 853.3,
+   "halt": true
+  },
+  {
+   "code": "DBHL",
+   "name": "Dobh Bhali Jn",
+   "lat": 28.880711,
+   "lon": 76.523793,
+   "arr": 879,
+   "dep": 879,
+   "km": 859.2,
+   "halt": false
+  },
+  {
+   "code": "LHLL",
+   "name": "Lahli",
+   "lat": 28.8541,
+   "lon": 76.44621,
+   "arr": 891,
+   "dep": 891,
+   "km": 867.3,
+   "halt": false
+  },
+  {
+   "code": "KLNK",
+   "name": "Kalanaur Kalan",
+   "lat": 28.83402,
+   "lon": 76.38678,
+   "arr": 900,
+   "dep": 902,
+   "km": 873.5,
+   "halt": true
+  },
+  {
+   "code": "KHRK",
+   "name": "Kharak",
+   "lat": 28.83688,
+   "lon": 76.30757,
+   "arr": 918,
+   "dep": 918,
+   "km": 881.4,
+   "halt": false
+  },
+  {
+   "code": "BMLL",
+   "name": "Bamla",
+   "lat": 28.83148,
+   "lon": 76.22938,
+   "arr": 933,
+   "dep": 933,
+   "km": 889.1,
+   "halt": false
+  },
+  {
+   "code": "BNWC",
+   "name": "Bhiwani City",
+   "lat": 28.825513,
+   "lon": 76.144283,
+   "arr": 950,
+   "dep": 950,
+   "km": 897.4,
+   "halt": false
+  },
+  {
+   "code": "BNW",
+   "name": "Bhiwani Jn",
+   "lat": 28.7999,
+   "lon": 76.1243,
+   "arr": 960,
+   "dep": 990,
+   "km": 902.5,
+   "halt": true
+  },
+  {
+   "code": "SUI",
+   "name": "Sui",
+   "lat": 28.86967,
+   "lon": 76.08206,
+   "arr": 997,
+   "dep": 997,
+   "km": 911.4,
+   "halt": false
+  },
+  {
+   "code": "BWK",
+   "name": "Bawani Khera",
+   "lat": 28.93929,
+   "lon": 76.03239,
+   "arr": 1004,
+   "dep": 1004,
+   "km": 920.5,
+   "halt": false
+  },
+  {
+   "code": "JKZ",
+   "name": "Jitakheri",
+   "lat": 29.01193,
+   "lon": 75.98775,
+   "arr": 1010,
+   "dep": 1010,
+   "km": 929.7,
+   "halt": false
+  },
+  {
+   "code": "AUN",
+   "name": "Aurang Nagar",
+   "lat": 29.03297,
+   "lon": 75.97944,
+   "arr": 1012,
+   "dep": 1012,
+   "km": 932.2,
+   "halt": false
+  },
+  {
+   "code": "HNS",
+   "name": "Hansi",
+   "lat": 29.08803,
+   "lon": 75.94738,
+   "arr": 1018,
+   "dep": 1018,
+   "km": 939.5,
+   "halt": false
+  },
+  {
+   "code": "MAYR",
+   "name": "Mayar",
+   "lat": 29.09996,
+   "lon": 75.8619,
+   "arr": 1024,
+   "dep": 1024,
+   "km": 947.9,
+   "halt": false
+  },
+  {
+   "code": "STD",
+   "name": "Satrod",
+   "lat": 29.107671,
+   "lon": 75.821192,
+   "arr": 1027,
+   "dep": 1027,
+   "km": 951.9,
+   "halt": false
+  },
+  {
+   "code": "HSR",
+   "name": "Hisar",
+   "lat": 29.15203,
+   "lon": 75.72462,
+   "arr": 1035,
+   "dep": 1040,
+   "km": 962.5,
+   "halt": true
+  },
+  {
+   "code": "NKN",
+   "name": "Nyoli Kalan",
+   "lat": 29.19016,
+   "lon": 75.63316,
+   "arr": 1048,
+   "dep": 1048,
+   "km": 972.4,
+   "halt": false
+  },
+  {
+   "code": "JKHI",
+   "name": "Jakhod Khera",
+   "lat": 29.2097,
+   "lon": 75.57359,
+   "arr": 1053,
+   "dep": 1053,
+   "km": 978.6,
+   "halt": false
+  },
+  {
+   "code": "ADR",
+   "name": "Mandi Adampur",
+   "lat": 29.28318,
+   "lon": 75.46861,
+   "arr": 1063,
+   "dep": 1065,
+   "km": 991.6,
+   "halt": true
+  },
+  {
+   "code": "KBKN",
+   "name": "Khabra Kalan",
+   "lat": 29.34534,
+   "lon": 75.38164,
+   "arr": 1070,
+   "dep": 1070,
+   "km": 1002.6,
+   "halt": false
+  },
+  {
+   "code": "BHT",
+   "name": "Bhattu",
+   "lat": 29.38662,
+   "lon": 75.3396,
+   "arr": 1073,
+   "dep": 1075,
+   "km": 1008.7,
+   "halt": true
+  },
+  {
+   "code": "MHUL",
+   "name": "Mehuwala Halt",
+   "lat": 29.41563,
+   "lon": 75.31048,
+   "arr": 1078,
+   "dep": 1078,
+   "km": 1013,
+   "halt": false
+  },
+  {
+   "code": "DING",
+   "name": "Ding",
+   "lat": 29.46089,
+   "lon": 75.26044,
+   "arr": 1083,
+   "dep": 1083,
+   "km": 1020,
+   "halt": false
+  },
+  {
+   "code": "JOK",
+   "name": "Jodhka",
+   "lat": 29.4928,
+   "lon": 75.21858,
+   "arr": 1087,
+   "dep": 1087,
+   "km": 1025.4,
+   "halt": false
+  },
+  {
+   "code": "SHN",
+   "name": "Suchan Kotli",
+   "lat": 29.51327,
+   "lon": 75.18289,
+   "arr": 1090,
+   "dep": 1090,
+   "km": 1029.6,
+   "halt": false
+  },
+  {
+   "code": "BJKN",
+   "name": "Bajekan",
+   "lat": 29.5238,
+   "lon": 75.09671,
+   "arr": 1095,
+   "dep": 1095,
+   "km": 1038,
+   "halt": false
+  },
+  {
+   "code": "SSA",
+   "name": "Sirsa",
+   "lat": 29.53935,
+   "lon": 75.03485,
+   "arr": 1100,
+   "dep": 1105,
+   "km": 1044.6,
+   "halt": true
+  },
+  {
+   "code": "BGD",
+   "name": "Bara Gudah",
+   "lat": 29.69745,
+   "lon": 75.00166,
+   "arr": 1129,
+   "dep": 1129,
+   "km": 1062.6,
+   "halt": false
+  },
+  {
+   "code": "SCV",
+   "name": "Sukhchain",
+   "lat": 29.7604,
+   "lon": 74.99077,
+   "arr": 1138,
+   "dep": 1138,
+   "km": 1069.7,
+   "halt": false
+  },
+  {
+   "code": "KNL",
+   "name": "Kalanwali",
+   "lat": 29.83498,
+   "lon": 74.97985,
+   "arr": 1149,
+   "dep": 1149,
+   "km": 1078,
+   "halt": false
+  },
+  {
+   "code": "RKK",
+   "name": "Ratangrh Knkwal",
+   "lat": 29.90105,
+   "lon": 74.9702,
+   "arr": 1159,
+   "dep": 1159,
+   "km": 1085.4,
+   "halt": false
+  },
+  {
+   "code": "RMN",
+   "name": "Raman",
+   "lat": 29.96007,
+   "lon": 74.96187,
+   "arr": 1168,
+   "dep": 1168,
+   "km": 1092,
+   "halt": false
+  },
+  {
+   "code": "BNLS",
+   "name": "Bangi Nihalsngh",
+   "lat": 30.01026,
+   "lon": 74.95495,
+   "arr": 1175,
+   "dep": 1175,
+   "km": 1097.7,
+   "halt": false
+  },
+  {
+   "code": "MKBH",
+   "name": "Manwala Kot Bak",
+   "lat": 30.04026,
+   "lon": 74.95186,
+   "arr": 1180,
+   "dep": 1180,
+   "km": 1101,
+   "halt": false
+  },
+  {
+   "code": "SGA",
+   "name": "Shergarh",
+   "lat": 30.0655,
+   "lon": 74.94928,
+   "arr": 1183,
+   "dep": 1183,
+   "km": 1103.8,
+   "halt": false
+  },
+  {
+   "code": "GHB",
+   "name": "Gahri Bhagi",
+   "lat": 30.120084,
+   "lon": 74.943766,
+   "arr": 1191,
+   "dep": 1191,
+   "km": 1109.9,
+   "halt": false
+  },
+  {
+   "code": "BTI",
+   "name": "Bathinda",
+   "lat": 30.212486,
+   "lon": 74.932554,
+   "arr": 1205,
+   "dep": 1205,
+   "km": 1120.2,
+   "halt": true
+  }
+ ]
+}

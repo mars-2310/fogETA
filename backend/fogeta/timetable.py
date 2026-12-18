@@ -1,8 +1,10 @@
 """Load a train's timetable as a time-stamped path of points.
 
-The DataMeet schedule lists every station a train passes, not just its stops,
-with a scheduled time at each. That gives a position-vs-time trace of the whole
-run, which is what lets us ask "where will the train be when the fog is?".
+The route files (from the RailRadar API, see scripts/fetch_timetables.py) list
+every station a train passes, not just its stops, with a scheduled time and
+track distance at each. That gives a position-vs-time trace of the whole run,
+which is what lets us ask "where will the train be when the fog is?".
+Older files (DataMeet, 2016) have no distances or halt flags; those are estimated.
 """
 from __future__ import annotations
 
@@ -33,6 +35,11 @@ class Train:
     name: str
     origin_dep_hhmm: str  # scheduled departure time at origin, "HH:MM"
     points: list[Point]
+    run_days: tuple[str, ...] = ()  # days it leaves its origin: "mon".."sun"; empty = unknown
+    source: str = ""
+
+    def runs_on(self, d) -> bool:
+        return not self.run_days or d.strftime("%a").lower()[:3] in self.run_days
 
     def stops(self) -> list[Point]:
         return [p for p in self.points if p.is_stop]
@@ -57,14 +64,18 @@ def load_train(number: str, data_dir: Path = DATA_DIR) -> Train:
     pts: list[Point] = []
     km = 0.0
     for i, r in enumerate(raw["points"]):
-        if pts:
+        if r.get("km") is not None:
+            km = max(float(r["km"]), km)  # real track distance
+        elif pts:
             prev = pts[-1]
             km += haversine_km(prev.lat, prev.lon, r["lat"], r["lon"]) * TRACK_CIRCUITY
         last = i == len(raw["points"]) - 1
+        halt = r["halt"] if "halt" in r else r["dep"] - r["arr"] >= 1
         pts.append(Point(r["code"], r["name"], r["lat"], r["lon"], r["arr"], r["dep"], km,
-                         is_stop=(i == 0 or last or r["dep"] - r["arr"] >= 1)))
+                         is_stop=(i == 0 or last or halt)))
     _smooth_passing_times(pts)
-    return Train(raw["number"], raw["name"], raw["origin_dep"], pts)
+    return Train(raw["number"], raw["name"], raw["origin_dep"], pts,
+                 tuple(raw.get("run_days") or ()), raw.get("source", "DataMeet (2016)"))
 
 
 def _smooth_passing_times(pts: list[Point]) -> None:

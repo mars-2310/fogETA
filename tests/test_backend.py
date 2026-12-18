@@ -28,7 +28,10 @@ import fogeta.forecast as fc  # noqa: E402
 import fogeta.observed as obs  # noqa: E402
 from api.cache import MetarStore  # noqa: E402
 
-TODAY = datetime.now(IST).strftime("%Y-%m-%d")
+_today = datetime.now(IST).date()
+# The first day in the forecast window on which 12301 and 12302 both run (not Fri or Sun).
+TODAY = next((_today + timedelta(days=k)).isoformat() for k in range(3)
+             if (_today + timedelta(days=k)).strftime("%a") not in ("Fri", "Sun"))
 
 
 class _Resp(io.BytesIO):
@@ -267,3 +270,11 @@ def test_predict_reports_airports_and_corrects(table, fake_weather, monkeypatch)
     _, body = get(http.predict_handler, train="12301", date=TODAY)
     assert [o["icao"] for o in body["observations"]] == ["VECX"]
     assert body["stops"][-1]["delay_min"]["likely"] < plain["stops"][-1]["delay_min"]["likely"]
+
+
+def test_run_days():
+    from datetime import date
+    from fogeta.timetable import load_train
+    t = load_train("12301")  # Howrah Rajdhani: not on Sundays
+    assert t.runs_on(date(2026, 12, 18)) and not t.runs_on(date(2026, 12, 20))
+    assert "RailRadar" in t.source

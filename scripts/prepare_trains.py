@@ -1,4 +1,7 @@
-"""Extract trains from the DataMeet Indian Railways dataset into compact route files.
+"""LEGACY: the route files now come from scripts/fetch_timetables.py (RailRadar, current).
+Kept for adding a train without an API key, from 2016 data.
+
+Extract trains from the DataMeet Indian Railways dataset into compact route files.
 
 Usage:
     git clone --depth 1 https://github.com/datameet/railways.git /tmp/datameet

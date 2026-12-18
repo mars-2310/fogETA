@@ -11,6 +11,7 @@ export interface TrainSummary {
   departs: string; // HH:MM at origin
   duration_min: number;
   stops: StationRef[];
+  run_days: string[]; // days it leaves its origin, "mon".."sun"; empty = unknown
 }
 
 export interface Station extends StationRef { trains: number }
