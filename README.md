@@ -1,0 +1,198 @@
+# FogETA: fog delay forecasts for Indian Railways
+
+Predicts how late a train will run because of fog, **before it leaves**, and updates the
+prediction while it's running, the way a maps app recalculates your arrival time.
+
+## How it works
+
+1. **Where the train will be, and when.** The timetable lists every station the train passes,
+   so we know where it should be at any moment of the run.
+2. **What the fog will be like there, at that moment.** We look up the hourly visibility
+   forecast (Open-Meteo) at each 5 km step, at the time the train will *actually* be there.
+3. **How much the fog slows it.** In fog, speed is capped by visibility band. Railway rules allow
+   at most 75 km/h in fog with fog devices; in dense fog trains run much slower.
+4. **Knock-on effects.** A train that falls behind reaches the next stretch later, which may mean
+   thicker fog, or fog that has already lifted. In clear weather a late train makes up some time.
+5. **A range, not one number.** Optimistic, likely and pessimistic parameter sets give a band
+   ("3h20m–5h10m late") instead of false precision.
+6. **Live updates.** Tell it where the train is now and how late it is (from NTES or Where is my
+   Train), and it recalculates the rest of the route.
+
+## Web app
+
+React + TypeScript (Vite), managed with Bun. Two ways to search:
+
+- **By train:** number, name or a station on its route. Opens a stop-by-stop timeline with
+  predicted times, where fog slows the train, and where it probably is now. If you know where it
+  actually is (from NTES or Where is my Train), enter it to update the rest of the forecast.
+- **By journey:** from one station to another, today or tomorrow. Compares every covered train on
+  that route with fog-adjusted departure and arrival, marks the one likely to get you there first,
+  and tucks away trains that have already left.
+
+Positions and times are estimates from the timetable and fog forecast, not live tracking, and the
+app says so. There's no PNR lookup: Indian Railways has no public PNR API.
+
+### Run it locally
+
+Two terminals:
+
+```bash
+# 1. API (Python 3.10+, nothing to install)
+python dev_server.py                 # real Open-Meteo forecast
+python dev_server.py --scenario-fog  # or: offline test fog night
+
+# 2. Web app
+cd frontend
+bun install
+bun run dev                          # http://localhost:5173, forwards /api to the API
+```
+
+Or build once and let the API server serve it all on http://localhost:8000:
+
+```bash
+cd frontend && bun run build && cd .. && python dev_server.py
+```
+
+### Host it on AWS Amplify
+
+1. Deploy the backend first (below) and note the `ApiUrl` output.
+2. In Amplify Hosting, connect your repo, set the app root to `frontend`, the build command to
+   `bun install && bun run build` (or `npm ci && npm run build`), and the output folder to `dist`.
+3. Add the environment variable `VITE_API_BASE` = your `ApiUrl`.
+4. Add a rewrite so deep links work: source `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json)$)([^.]+$)/>`,
+   target `/index.html`, type `200 (Rewrite)`.
+
+## Run the engine from the command line
+
+Python 3.10+, no dependencies for the engine.
+
+```bash
+cd backend
+
+# Live forecast (needs internet; uses Open-Meteo, no API key)
+python -m fogeta.cli 12301 --date 2026-12-19
+
+# Live update: the train is leaving Kanpur 95 minutes late
+python -m fogeta.cli 12301 --date 2026-12-19 --at CNB --late 95
+
+# Started 2 hours late from the origin
+python -m fogeta.cli 12301 --date 2026-12-19 --late 120
+
+# Offline test with a made-up dense-fog night (not a forecast)
+python -m fogeta.cli 12301 --date 2026-12-19 --scenario-fog
+
+# JSON for the API / frontend
+python -m fogeta.cli 12301 --date 2026-12-19 --json
+```
+
+`--date` is the date the train leaves its origin. If a train's origin departure time has changed
+since the timetable was published, pass `--dep HH:MM`.
+
+## Trains included
+
+12301/12302 and 12313/12314 (Howrah and Sealdah Rajdhani), 12309/12310 (Patna Rajdhani),
+12423/12424 (Dibrugarh Rajdhani), 12001/12002 (Bhopal Shatabdi), 12003/12004 (Lucknow Swarna
+Shatabdi), 12393/12394 (Sampoorna Kranti), 12397/12398 (Mahabodhi), 12555/12556 (Gorakhdham),
+12559/12560 (Shiv Ganga).
+
+Add more with:
+
+```bash
+git clone --depth 1 https://github.com/datameet/railways.git /tmp/datameet
+python scripts/prepare_trains.py /tmp/datameet 12XXX 12YYY   # run from the project root
+```
+
+## Assumptions to calibrate
+
+All of these live in `FogParams` in `backend/fogeta/engine.py`:
+
+| Parameter | Likely | Notes |
+|---|---|---|
+| Speed cap, visibility < 50 m | 25 km/h | very dense fog |
+| Speed cap, < 200 m | 45 km/h | dense fog |
+| Speed cap, < 500 m | 75 km/h | the railway's fog speed limit |
+| Speed cap, < 1000 m | 100 km/h | shallow fog |
+| Recovery when late, clear weather | 5% of running time | timetable slack |
+| Minimum dwell when late | 2 min | |
+
+**Validation plan:** each night this weekend, forecast 3 to 4 trains before departure, record their
+actual arrival delays from NTES, and compare. Adjust the speed caps to fit.
+
+**Known limits:** it models fog slowdowns only. A late incoming rake, congestion, crossings and
+breakdowns aren't modelled, so treat results as the fog share of the delay. Forecast visibility is
+coarse (about 25 km grid) and fog is hard to forecast, which is why the output is a range.
+
+## Data
+
+- Timetables: [DataMeet Indian Railways data](https://github.com/datameet/railways) (CC0), from 2016.
+  Check current timings for trains you demo.
+- Weather: [Open-Meteo](https://open-meteo.com) hourly visibility forecast.
+
+## Deploy to AWS
+
+What gets created (`template.yaml`, AWS SAM):
+
+| Resource | What it does |
+|---|---|
+| HTTP API + `TrainsFunction` | `GET /trains?q=kanpur`: covered trains and their stops |
+| HTTP API + `PredictFunction` | `GET /predict?train=12301&date=2026-12-19[&at=CNB&late=95]` |
+| HTTP API + `StationsFunction` | `GET /stations?q=kan`: stations covered trains stop at |
+| HTTP API + `JourneyFunction` | `GET /journey?from=CNB&to=NDLS&date=2026-12-19`: every covered train on that route, fog-adjusted |
+| `ForecastTable` (DynamoDB) | caches Open-Meteo forecasts per ~25 km grid cell; fresh for 1 h, expires after 6 h |
+| `AgentFunction` + function URL | `POST {"question": "..."}`: Strands agent on Amazon Bedrock with `find_trains` and `predict_delay` tools |
+
+The agent has its own function URL rather than an API Gateway route because agent replies can
+take longer than API Gateway's 30-second limit.
+
+### Steps
+
+1. **Install tools:** AWS CLI (run `aws configure` with your keys) and AWS SAM CLI.
+2. **Turn on the model:** in the Bedrock console, in the region you'll deploy to (Mumbai,
+   `ap-south-1`, is closest), request access to Anthropic Claude Sonnet 4.6. The template's
+   default `ModelId` is the global inference profile `global.anthropic.claude-sonnet-4-6`. If
+   your region can't use it, deploy with `--parameter-overrides BedrockRegion=us-east-1`, or
+   pick another model you have access to with `ModelId=...`.
+3. **Build:** `sam build`. If it complains about the Python version or a binary package,
+   use `sam build --use-container` (needs Docker).
+4. **Deploy:** `sam deploy --guided`. Stack name `fogeta`, region `ap-south-1`. When asked
+   whether it's OK that `AgentFunction` has no authentication, answer `y`.
+5. **Try it** with the URLs printed under Outputs:
+
+```bash
+curl "$API_URL/trains?q=kanpur"
+curl "$API_URL/predict?train=12301&date=2026-12-19"
+curl -X POST "$AGENT_URL" -H 'content-type: application/json' \
+  -d '{"question": "I board 12301 at Kanpur tomorrow morning. When should I leave for the station?"}'
+```
+
+**Cost and safety:** the agent URL is public, and every question is a paid Bedrock call. Set an
+AWS budget alert, and run `sam delete` once judging is over.
+
+## Tests
+
+```bash
+pip install pytest moto boto3 strands-agents
+pytest -q tests
+```
+
+They mock DynamoDB and the weather API, so they run offline.
+
+## Layout
+
+```
+backend/fogeta/timetable.py   load a route as time-stamped points
+backend/fogeta/forecast.py    Open-Meteo provider + offline test fog night
+backend/fogeta/engine.py      simulation, scenarios, live updates
+backend/fogeta/cli.py         command line and JSON output
+backend/api/service.py        input checks + prediction shared by API and agent
+backend/api/http.py           Lambda handlers for /trains and /predict
+backend/api/cache.py          DynamoDB forecast cache
+backend/api/agent.py          Strands agent and its tools
+backend/data/trains/          prepared routes
+template.yaml                 AWS SAM template
+scripts/prepare_trains.py     build route files from DataMeet
+tests/test_backend.py         offline tests
+frontend/src/pages/           Home (search), Journey (compare trains), Train (timeline)
+frontend/src/api.ts           typed API client
+dev_server.py                 local API (+ serves the built app)
+```

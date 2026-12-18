@@ -1,0 +1,117 @@
+"""Local FogETA API (and the built web app) on your own computer.
+
+    python dev_server.py                 # real fog forecast from Open-Meteo
+    python dev_server.py --scenario-fog  # offline: a made-up dense-fog night
+
+API on http://localhost:8000/api/... While developing the web app, run
+`bun run dev` in frontend/ as well; it forwards /api to this server.
+After `bun run build`, this server also serves the built app at http://localhost:8000.
+No packages to install.
+"""
+import argparse
+import json
+import sys
+import threading
+import time
+import urllib.error
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+ROOT = Path(__file__).resolve().parent
+DIST = ROOT / "frontend" / "dist"
+sys.path.insert(0, str(ROOT / "backend"))
+
+from api.service import BadRequest, journey, list_stations, list_trains, run_prediction  # noqa: E402
+from fogeta.forecast import FogNightScenario, OpenMeteoProvider  # noqa: E402
+
+FORECAST_TTL_S = 3600
+
+
+class SharedForecast:
+    """One forecast cache for all requests, refreshed hourly, so repeat lookups
+    don't wait for the weather service."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.provider, self.born = OpenMeteoProvider(), time.time()
+
+    def get(self):
+        with self.lock:
+            if time.time() - self.born > FORECAST_TTL_S:
+                self.provider, self.born = OpenMeteoProvider(), time.time()
+            return self.provider
+
+
+class Handler(SimpleHTTPRequestHandler):
+    scenario = False
+    forecast = None
+
+    def provider(self):
+        return FogNightScenario() if self.scenario else self.forecast.get()
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path.startswith("/api/"):
+            return self.api(url)
+        # Single-page app: unknown paths without a file extension get index.html.
+        target = DIST / url.path.lstrip("/")
+        if not target.exists() and "." not in Path(url.path).name:
+            self.path = "/index.html"
+        return super().do_GET()
+
+    def api(self, url):
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        try:
+            if url.path == "/api/trains":
+                return self._json(200, {"trains": list_trains(q.get("q", ""))})
+            if url.path == "/api/stations":
+                return self._json(200, {"stations": list_stations(q.get("q", ""))})
+            if url.path == "/api/predict":
+                out = run_prediction(self.provider(), q.get("train", ""), q.get("date"), q.get("at"),
+                                     q.get("late", 0), q.get("dep"))
+                out["source"] = "scenario" if self.scenario else "forecast"
+                return self._json(200, out)
+            if url.path == "/api/journey":
+                out = journey(self.provider(), q.get("from", ""), q.get("to", ""), q.get("date"))
+                out["source"] = "scenario" if self.scenario else "forecast"
+                return self._json(200, out)
+            return self._json(404, {"error": "Unknown API path"})
+        except BadRequest as e:
+            return self._json(400, {"error": str(e)})
+        except (urllib.error.URLError, TimeoutError) as e:
+            return self._json(502, {"error": f"Weather forecast unavailable right now: {e}"})
+
+    def _json(self, status, body):
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, fmt, *args):
+        if "/api/" in (self.path or ""):
+            super().log_message(fmt, *args)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--scenario-fog", action="store_true")
+    a = ap.parse_args()
+    Handler.scenario = a.scenario_fog
+    Handler.forecast = SharedForecast()
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(DIST)))
+    mode = "test fog night" if a.scenario_fog else "live Open-Meteo forecast"
+    app = f"app at http://localhost:{a.port}" if DIST.exists() else "run `bun run dev` in frontend/ for the app"
+    print(f"FogETA API on http://localhost:{a.port}/api ({mode}); {app}. Ctrl+C to stop.")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

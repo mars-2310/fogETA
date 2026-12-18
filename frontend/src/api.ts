@@ -1,0 +1,90 @@
+// Typed client for the FogETA API (dev_server.py locally, API Gateway on AWS).
+const API_BASE: string = import.meta.env.VITE_API_BASE ?? "/api";
+
+export interface StationRef { code: string; name: string }
+
+export interface TrainSummary {
+  number: string;
+  name: string;
+  from: StationRef;
+  to: StationRef;
+  departs: string; // HH:MM at origin
+  duration_min: number;
+  stops: StationRef[];
+}
+
+export interface Station extends StationRef { trains: number }
+
+export interface DelayRange { likely: number; low: number; high: number }
+
+export interface StopTimes {
+  scheduled: string; // "YYYY-MM-DDTHH:MM", IST
+  likely: string;
+  earliest: string;
+  latest: string;
+  delay_min: DelayRange;
+}
+
+export interface PredictedStop extends StopTimes, StationRef {}
+
+export interface FogSection {
+  from: string;
+  to: string;
+  added_min: number;
+  fog_km: number;
+  worst_visibility_m: number | null;
+  fog_start: string | null;
+  fog_end: string | null;
+}
+
+export interface Prediction {
+  train: { number: string; name: string };
+  mode: "live" | "pre-departure";
+  stops: PredictedStop[];
+  sections: FogSection[];
+  inputs: { date: string; at: string | null; late: number; dep: string };
+  source?: "scenario" | "forecast";
+}
+
+export interface JourneyTrain {
+  number: string;
+  name: string;
+  date: string; // date the train leaves its origin
+  from: StationRef & StopTimes;
+  to: StationRef & StopTimes;
+}
+
+export interface Journey {
+  from: StationRef;
+  to: StationRef;
+  date: string;
+  trains: JourneyTrain[];
+  source?: "scenario" | "forecast";
+}
+
+async function get<T>(path: string, params: Record<string, string | number | undefined | null> = {}): Promise<T> {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}${qs.size ? `?${qs}` : ""}`);
+  } catch {
+    throw new Error("Couldn't reach the FogETA service. Check your connection and try again.");
+  }
+  let body: { error?: string } = {};
+  try { body = await res.json(); } catch { /* not JSON */ }
+  if (!res.ok) throw new Error(body.error ?? `The FogETA service returned an error (${res.status}).`);
+  return body as T;
+}
+
+let trainsPromise: Promise<TrainSummary[]> | null = null;
+let stationsPromise: Promise<Station[]> | null = null;
+
+export const api = {
+  trains: () => (trainsPromise ??= get<{ trains: TrainSummary[] }>("/trains").then((r) => r.trains)
+    .catch((e) => { trainsPromise = null; throw e; })),
+  stations: () => (stationsPromise ??= get<{ stations: Station[] }>("/stations").then((r) => r.stations)
+    .catch((e) => { stationsPromise = null; throw e; })),
+  predict: (p: { train: string; date?: string; at?: string; late?: string }) => get<Prediction>("/predict", p),
+  journey: (p: { from: string; to: string; date?: string }) => get<Journey>("/journey", p),
+};
