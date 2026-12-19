@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type Prediction, type PredictedStop, type TrainSummary } from "../api";
 import { FogMap } from "../components/FogMap";
+import { trainKind } from "../components/scene";
 import { CountUp, VisibilityMeter, visFraction, visibilityLabel } from "../components/graphics";
 import { Delay, ErrorNote, Loading, ObservedNote, Page, place, ScenarioNote } from "../components/ui";
 import { dayKey, dayLabel, delayText, duration, hhmm, istDate, isLate, parseIST, relativeDay } from "../time";
@@ -98,12 +99,13 @@ export default function Train() {
   const density = pred ? (Number.isFinite(worstVis) ? 0.45 + 0.55 * (1 - visFraction(worstVis)) : 0.2) : 0.5;
   const c = pred?.conditions;
   const seeing = c && `${visibilityLabel(c.visibility_m).toLowerCase()}, ${c.visibility_m >= 1000 ? `${(c.visibility_m / 1000).toFixed(1)} km` : `${c.visibility_m} m`}`;
+  const kind = trainKind(train.name);
   const scene = c ? {
-    when: parseIST(c.time), lat: c.lat, lon: c.lon, visibility: c.visibility_m,
+    kind, when: parseIST(c.time), lat: c.lat, lon: c.lon, visibility: c.visibility_m,
     note: c.phase === "running" ? `Now near ${c.near} · ${hhmm(c.time)} · ${seeing}`
       : c.phase === "before" ? `At departure from ${c.near} · ${hhmm(c.time)}, ${dayLabel(c.time)} · ${seeing} expected`
       : `On arrival at ${c.near} · ${hhmm(c.time)} · ${seeing}`,
-  } : undefined;
+  } : { kind };
 
   const hero = (
     <>

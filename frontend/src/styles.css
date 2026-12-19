@@ -271,14 +271,17 @@ a { color: inherit; }
 .sc-hills { fill: var(--hills, #0a1426); }
 .sc-masts rect { fill: var(--masts, #0d1830); }
 .sc-masts path { stroke: var(--wire, #2a3c5e); stroke-width: 1.5; }
-.sc-coach { fill: var(--coach, #1a2945); stroke: var(--coach-edge, #2c4069); stroke-width: 1; }
+.sc-body { stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.8; }
+.sc-glass { fill: #1a2230; }
 .sc-window { fill: #ffd56b; opacity: var(--lit, 1); filter: drop-shadow(0 0 4px rgba(255, 213, 107, 0.9)); }
-.sc-stripe { fill: var(--board); opacity: 0.85; }
+.sc-door { fill: rgba(0, 0, 0, 0.18); }
+.sc-under { fill: #10141b; }
 .sc-headlamp { fill: #fffbe8; filter: drop-shadow(0 0 10px #fff3c4); }
-.sc-beam { opacity: var(--beam, 1); transform-origin: 602px 300px; transform: scaleX(var(--beam, 1)); }
+.sc-beam { opacity: var(--beam, 1); transform: scaleX(var(--beam, 1)); }
 .sc-rail { fill: var(--rail, #2b3d60); }
 .sc-ground { fill: var(--ground, #060b17); }
 .sc-train { animation: drive 26s linear infinite; }
+.sc-train .sc-window { opacity: calc(var(--lit, 1) * 0.95); }
 .sc-fog { fill: var(--fogc, #cfdaea); }
 .sc-fog-back { opacity: calc(var(--fog, 0.6) * 0.55); animation: drift 140s linear infinite; }
 .sc-fog-mid { opacity: calc(var(--fog, 0.6) * 0.7); animation: drift 90s linear infinite reverse; }
