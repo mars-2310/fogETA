@@ -5,7 +5,11 @@ import { delayText, isLate } from "../time";
 import { visFraction, visibilityLabel } from "./graphics";
 
 /** "Varanasi/Shastri Intl" -> "Varanasi" */
-export const place = (name: string) => name.split("/")[0].split(",")[0].trim();
+/** A town name for a reading's location, without "Airport", "Arpt", "Intl" and the like. */
+export const place = (name: string) =>
+  name.split("/")[0].split(",")[0]
+    .replace(/\b(international|intl|airport|arpt|airfield|air ?port|aerodrome|afs|ab|af ?stn|af ?base|ap)\b\.?/gi, "")
+    .replace(/\s{2,}/g, " ").trim() || name;
 import { FogScene, Logo, TrainLoader } from "./scene";
 
 export function Header() {
@@ -25,13 +29,17 @@ export function Header() {
 }
 
 /** Every page: the top bar, a night-fog hero with the page's headline, then the content. */
-export function Page({ hero, density, children }: { hero: ReactNode; density?: number; children: ReactNode }) {
+/** What the hero scene shows: a moment and place, and how far you can see there. */
+export interface SceneConditions { when?: Date; lat?: number; lon?: number; visibility?: number | null; note?: string }
+
+export function Page({ hero, density, scene, children }: { hero: ReactNode; density?: number; scene?: SceneConditions; children: ReactNode }) {
   return (
     <>
       <Header />
       <section className="hero">
-        <FogScene density={density} />
+        <FogScene density={density} when={scene?.when} lat={scene?.lat} lon={scene?.lon} visibility={scene?.visibility} />
         <div className="hero-inner">{hero}</div>
+        {scene?.note && <p className="scene-note">{scene.note}</p>}
       </section>
       <main id="main" tabIndex={-1}>{children}</main>
       <footer className="site-footer">

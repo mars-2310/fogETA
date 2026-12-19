@@ -106,7 +106,9 @@ def test_predict_uses_cache_on_second_call(table, fake_weather):
 def test_live_update(table, fake_weather):
     code, body = get(http.predict_handler, train="12301", date=TODAY, at="CNB", late="95")
     assert code == 200 and body["mode"] == "live"
-    assert body["stops"][0]["code"] == "CNB" and body["stops"][0]["delay_min"]["likely"] == 95
+    ahead = [x for x in body["stops"] if not x.get("passed")]
+    assert ahead[0]["code"] == "CNB" and ahead[0]["delay_min"]["likely"] == 95
+    assert body["stops"][0]["code"] == "HWH" and body["stops"][0]["passed"]  # covered stops still shown
 
 
 @pytest.mark.parametrize("params,msg", [
@@ -266,7 +268,7 @@ def test_predict_reports_airports_and_corrects(table, fake_weather, monkeypatch)
     # Keep the reports recent enough to be listed.
     monkeypatch.setattr("api.service.datetime", type("D", (), {
         "now": staticmethod(lambda tz=None: (seen + timedelta(hours=1)).replace(tzinfo=IST)),
-        "strptime": staticmethod(datetime.strptime)}))
+        "strptime": staticmethod(datetime.strptime), "fromisoformat": staticmethod(datetime.fromisoformat)}))
     _, body = get(http.predict_handler, train="12301", date=TODAY)
     assert [o["icao"] for o in body["observations"]] == ["VECX"]
     assert body["stops"][-1]["delay_min"]["likely"] < plain["stops"][-1]["delay_min"]["likely"]
@@ -390,3 +392,56 @@ def test_fog_map_follows_the_view(table, fake_weather):
     assert code == 200 and close["step"] == 0.25 < wide["step"]  # finer when zoomed in
     assert close["lat0"] % close["step"] == 0 and close["lon0"] % close["step"] == 0  # snapped: cells reused
     assert get(http.fogmap_handler, bbox="30,75,20,90", start=start, hours="2")[0] == 400
+
+
+def _running_date():
+    """A recent day 12301 left Howrah (Mon-Sat), so it's running or done by now."""
+    for back in (1, 2):
+        d = (datetime.now(IST) - timedelta(days=back)).date()
+        if d.strftime("%a") != "Sun":
+            return d.isoformat()
+
+
+def test_live_position_starts_the_forecast_where_the_train_is(fake_rr, table, fake_weather, monkeypatch):
+    real = fake_rr._request
+    day = _running_date()
+
+    def request(path, params=None):
+        if path == "/v1/trains/12301/live":
+            fake_rr.calls.append(path)
+            return {"data": {"status": "running", "isLive": True, "delayMinutes": 47,
+                             "lastUpdatedAt": "2026-12-19T00:50:58+05:30",
+                             "currentLocation": {"stationCode": "CNB", "stationName": "Kanpur Central",
+                                                 "status": "at-station", "distanceFromOriginKm": 1000},
+                             "route": [{"stationCode": "ASN", "status": "departed", "provenance": "observed",
+                                        "actualArrival": f"{day}T18:59:09+05:30"}]}}
+        return real(path, params)
+    monkeypatch.setattr(fake_rr, "_request", request)
+    code, body = get(http.predict_handler, train="12301", date=day, live="1")
+    assert code == 200, body
+    assert body["live"]["station"] == "CNB" and body["live"]["updated"] == "2026-12-19T00:50"
+    assert body["inputs"]["at"] == "CNB" and body["inputs"]["late"] == 47 and body["mode"] == "live"
+    assert body["stops"][-1]["delay_min"]["low"] >= 40  # already 47 late; can recover a little
+    codes = [x["code"] for x in body["stops"]]
+    assert codes[0] == "HWH" and codes.index("CNB") > codes.index("ASN")  # the whole journey, not just what's left
+    asn = body["stops"][codes.index("ASN")]
+    assert asn["passed"] and asn["observed"] and asn["actual"] == f"{day}T18:59" and asn["delay_min"]["likely"] == 12
+    assert not body["stops"][codes.index("CNB")].get("passed")
+    assert body["path"][0][2] == 0 and body["stops"][codes.index("CNB")]["km"] > 900
+    get(http.predict_handler, train="12301", date=day, live="1")
+    assert fake_rr.calls.count("/v1/trains/12301/live") == 1  # kept for 10 minutes
+    code, body = get(http.predict_handler, train="12301", date=day, live="1", at="PRYJ", late="5")
+    assert body["inputs"]["at"] == "PRYJ" and "live" not in body  # what the user typed wins
+    assert body["stops"][0]["code"] == "HWH" and body["stops"][0]["passed"] and body["stops"][0]["actual"] is None
+
+
+def test_no_live_position_means_the_normal_forecast(fake_rr, table, fake_weather):
+    code, body = get(http.predict_handler, train="12301", date=_running_date(), live="1")
+    assert code == 200 and "live" not in body and body["mode"] == "pre-departure"
+
+
+def test_prediction_reports_conditions_for_the_scene(table, fake_weather):
+    code, body = get(http.predict_handler, train="12301", date=TODAY)
+    c = body["conditions"]
+    assert code == 200 and c["phase"] in ("before", "running", "arrived")
+    assert c["visibility_m"] > 0 and c["near"] and 20 < c["lat"] < 30

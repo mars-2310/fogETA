@@ -64,7 +64,7 @@ def predict_handler(event, context):
     base = DynamoCachedOpenMeteo()
     provider = corrected(base, MetarStore())
     out = _guard(lambda: run_prediction(provider, p.get("train", ""), p.get("date"), p.get("at"),
-                                        p.get("late", 0), p.get("dep")))
+                                        p.get("late", 0), p.get("dep"), live=p.get("live") == "1"))
     if "statusCode" in out:
         return out
     log.info(json.dumps({"train": p.get("train"), "cache_hits": base.hits, "cache_misses": base.misses}))

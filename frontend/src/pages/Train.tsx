@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api, type Prediction, type PredictedStop, type TrainSummary } from "../api";
 import { FogMap } from "../components/FogMap";
 import { CountUp, VisibilityMeter, visFraction, visibilityLabel } from "../components/graphics";
-import { Delay, ErrorNote, Loading, ObservedNote, Page, ScenarioNote } from "../components/ui";
+import { Delay, ErrorNote, Loading, ObservedNote, Page, place, ScenarioNote } from "../components/ui";
 import { dayKey, dayLabel, delayText, duration, hhmm, istDate, isLate, parseIST, relativeDay } from "../time";
 
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -67,7 +67,7 @@ export default function Train() {
     if (!train || !date) return;
     let live = true;
     setPred(null); setError("");
-    api.predict({ train: number, date, at, late }).then((p) => live && setPred(p)).catch((e: Error) => live && setError(e.message));
+    api.predict({ train: number, date, at, late, live: at ? undefined : "1" }).then((p) => live && setPred(p)).catch((e: Error) => live && setError(e.message));
     return () => { live = false; };
   }, [train, number, date, at, late]);
 
@@ -96,6 +96,14 @@ export default function Train() {
   const target = stops.find((s) => s.code === to) ?? stops[stops.length - 1];
   const worstVis = Math.min(Infinity, ...(pred?.sections ?? []).filter((x) => x.added_min >= 5 && x.worst_visibility_m !== null).map((x) => x.worst_visibility_m!));
   const density = pred ? (Number.isFinite(worstVis) ? 0.45 + 0.55 * (1 - visFraction(worstVis)) : 0.2) : 0.5;
+  const c = pred?.conditions;
+  const seeing = c && `${visibilityLabel(c.visibility_m).toLowerCase()}, ${c.visibility_m >= 1000 ? `${(c.visibility_m / 1000).toFixed(1)} km` : `${c.visibility_m} m`}`;
+  const scene = c ? {
+    when: parseIST(c.time), lat: c.lat, lon: c.lon, visibility: c.visibility_m,
+    note: c.phase === "running" ? `Now near ${c.near} · ${hhmm(c.time)} · ${seeing}`
+      : c.phase === "before" ? `At departure from ${c.near} · ${hhmm(c.time)}, ${dayLabel(c.time)} · ${seeing} expected`
+      : `On arrival at ${c.near} · ${hhmm(c.time)} · ${seeing}`,
+  } : undefined;
 
   const hero = (
     <>
@@ -122,7 +130,7 @@ export default function Train() {
   );
 
   return (
-    <Page hero={hero} density={density}>
+    <Page hero={hero} density={density} scene={scene}>
       <div className="panel rise">
         {train && (
           <fieldset className="chips runs">
@@ -170,7 +178,9 @@ function Forecast({ pred, train, from, to, late, link }: {
     now = <><strong>Not left {stops[0].name} yet</strong><p>Expected to leave at {hhmm(stops[0].likely)}, {dayLabel(stops[0].likely)}.</p></>;
   } else if (pos.state === "between") {
     now = <><strong>Probably between {stops[pos.i].name} and {stops[pos.i + 1].name}</strong>
-      <p>Estimated from the timetable and fog forecast, not live tracking. If you know where it is, update the forecast below.</p></>;
+      <p>{pred.live
+        ? `Worked out from its live position${pred.live.updated ? ` at ${hhmm(pred.live.updated)}` : ""} and the fog ahead.`
+        : "Estimated from the timetable and fog forecast, not live tracking. If you know where it is, update the forecast below."}</p></>;
   } else {
     now = <><strong>Probably arrived at {last.name}</strong><p>Expected around {hhmm(last.likely)}, {dayLabel(last.likely)}.</p></>;
   }
@@ -184,9 +194,19 @@ function Forecast({ pred, train, from, to, late, link }: {
   return (
     <>
       <ScenarioNote source={pred.source} />
-      {pred.mode === "live" && (
+      {pred.live && (
         <div className="live-banner" role="status">
-          <span><span className="live-dot" aria-hidden="true" /> Updated from {stops[0].name}, {delayText(Number(late)).toLowerCase()}</span>
+          <span>
+            <span className="live-dot" aria-hidden="true" /> Live: {pred.live.where === "at-station" ? "at" : "last passed"} {place(pred.live.station_name ?? pred.live.station)},{" "}
+            {delayText(pred.live.delay_min).toLowerCase()}
+            {pred.live.updated && <small> · as of {hhmm(pred.live.updated)}</small>}
+          </span>
+          <span>Forecast from here on</span>
+        </div>
+      )}
+      {pred.mode === "live" && !pred.live && (
+        <div className="live-banner" role="status">
+          <span><span className="live-dot" aria-hidden="true" /> Updated from {stops.find((s) => !s.passed)?.name}, {delayText(pred.inputs.late).toLowerCase()}</span>
           <Link to={link({ at: null, late: null })}>Back to the full forecast</Link>
         </div>
       )}
@@ -233,7 +253,7 @@ function Forecast({ pred, train, from, to, late, link }: {
       <ol className="timeline">
         {stops.map((s, i) => {
           const showDay = i === 0 || dayKey(s.likely) !== dayKey(stops[i - 1].likely);
-          const passed = pos.state === "after" || (pos.state === "between" && i <= pos.i);
+          const passed = s.passed || pos.state === "after" || (pos.state === "between" && i <= pos.i);
           const next = stops[i + 1];
           const sec = next && sections.get(`${s.code}>${next.code}`);
           const cls = ["stop", passed && "passed", !onJourney(i) && "off-trip", (i === fromIdx || i === toIdx) && "trip-end"].filter(Boolean).join(" ");
@@ -242,7 +262,7 @@ function Forecast({ pred, train, from, to, late, link }: {
               <li className={cls} style={{ ["--i" as string]: String(Math.min(i, 16)) }}>
                 <div className="stop-time">
                   {showDay && <span className="day">{dayLabel(s.likely)}</span>}
-                  <span className="pred">{hhmm(s.likely)}</span>
+                  <span className="pred">{s.passed && !s.actual ? "—" : hhmm(s.likely)}</span>
                   <span className="sched">Timetable {hhmm(s.scheduled)}</span>
                 </div>
                 <div className="stop-rail"><span className="stop-dot" aria-hidden="true" /></div>
@@ -253,8 +273,12 @@ function Forecast({ pred, train, from, to, late, link }: {
                     {i === toIdx && <span className="trip-tag">You get off</span>}
                   </h3>
                   <p className="stop-meta">
-                    {i === 0 ? "Departs" : "Arrives"}: <Delay min={s.delay_min.likely} />
-                    {s.earliest !== s.latest && `, could be ${hhmm(s.earliest)} to ${hhmm(s.latest)}`}
+                    {s.passed
+                      ? s.actual
+                        ? <>{i === 0 ? "Left" : "Reached"} at {hhmm(s.actual)}: <Delay min={s.delay_min.likely} />{!s.observed && " (estimated)"}</>
+                        : "Already passed; time not reported"
+                      : <>{i === 0 ? "Departs" : "Arrives"}: <Delay min={s.delay_min.likely} />
+                        {s.earliest !== s.latest && `, could be ${hhmm(s.earliest)} to ${hhmm(s.latest)}`}</>}
                   </p>
                 </div>
               </li>
@@ -264,7 +288,7 @@ function Forecast({ pred, train, from, to, late, link }: {
                   <span className="here-mark" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 11h14M8 17l-2 4M16 17l2 4" /></svg>
                   </span>
-                  <span className="here-label">Train is probably here <small>estimate, not live tracking</small></span>
+                  <span className="here-label">Train is probably here <small>{pred.live ? "from its live position" : "estimate, not live tracking"}</small></span>
                 </li>
               )}
               {sec && sec.added_min >= 5 && sec.fog_start && sec.fog_end && (
@@ -286,7 +310,7 @@ function Forecast({ pred, train, from, to, late, link }: {
       </ol>
 
       <section className="update" aria-labelledby="upd-h">
-        <h2 id="upd-h">Know where the train is?</h2>
+        <h2 id="upd-h">{pred.live ? "Know better where the train is?" : "Know where the train is?"}</h2>
         <p>
           Check <a href="https://enquiry.indianrail.gov.in/mntes/" target="_blank" rel="noopener noreferrer">NTES (opens in a new tab)</a> or
           Where is my Train for train {train.number}, then enter the last station it passed and how late it was. The forecast for the rest of the trip gets sharper.

@@ -29,7 +29,11 @@ export interface StopTimes {
 export interface PredictedStop extends StopTimes, StationRef {
   lat: number;
   lon: number;
-  km: number; // along the track from the first stop shown
+  km: number; // along the track from the origin
+  /** Already passed when the forecast was made from mid-route. */
+  passed?: boolean;
+  actual?: string | null; // when it really passed, if known
+  observed?: boolean; // that time is from GPS on board (otherwise an estimate)
 }
 
 export interface FogSection {
@@ -65,6 +69,17 @@ export interface FogGrid {
   airports: AirportReport[];
 }
 
+/** Where a running train is now (GPS from passengers on board). */
+export interface LivePosition {
+  station: string;
+  station_name: string | null;
+  where: string | null; // "at-station", "departed", ...
+  delay_min: number;
+  updated: string | null;
+  km: number | null;
+  speed_kmh: number | null;
+}
+
 export interface Prediction {
   train: { number: string; name: string };
   observations?: AirportReport[];
@@ -74,6 +89,16 @@ export interface Prediction {
   stops: PredictedStop[];
   sections: FogSection[];
   inputs: { date: string; at: string | null; late: number; dep: string };
+  live?: LivePosition;
+  /** Where the train is now (or at departure / on arrival), for the hero scene. */
+  conditions?: {
+    phase: "before" | "running" | "arrived";
+    time: string;
+    lat: number;
+    lon: number;
+    visibility_m: number;
+    near: string;
+  } | null;
   source?: "scenario" | "forecast";
 }
 
@@ -140,7 +165,7 @@ export const api = {
   train: (number: string) => get<{ trains: TrainSummary[] }>("/trains", { number }).then((r) => r.trains[0]),
   search: (q: string) => get<{ trains: TrainHit[] }>("/trains/search", { q }).then((r) => r.trains),
   searchStations: (q: string) => get<{ stations: Station[] }>("/stations", { q }).then((r) => r.stations),
-  predict: (p: { train: string; date?: string; at?: string; late?: string }) => get<Prediction>("/predict", p),
+  predict: (p: { train: string; date?: string; at?: string; late?: string; live?: string }) => get<Prediction>("/predict", p),
   fogmap: (p: { train?: string; bbox?: string; start: string; hours: number }) => get<FogGrid>("/fogmap", p),
   journey: (p: { from: string; to: string; date?: string }) => get<Journey>("/journey", p),
 };

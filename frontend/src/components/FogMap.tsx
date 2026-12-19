@@ -169,7 +169,6 @@ export function FogMap({ stops, path, sections }: {
 
   // Fog for whatever part of the map is in view: reloaded (debounced) when the map moves, if
   // the current grid doesn't cover the view or is too coarse for the zoom level.
-  const [loading, setLoading] = useState(false);
   const gridRef = useRef<FogGrid | null>(null);
   gridRef.current = grid;
   const request = useRef(0);
@@ -187,11 +186,9 @@ export function FogMap({ stops, path, sections }: {
       if (covers && g.step <= mapStep(s, w, n, e)) return;
     }
     const id = ++request.current;
-    setLoading(true);
     api.fogmap({ start: window_.iso, hours: window_.hours, bbox: [s, w, n, e].map((x) => x.toFixed(3)).join(",") })
       .then((fresh) => { if (id === request.current) { setGrid(fresh); setGridError(""); } })
-      .catch((err: Error) => { if (id === request.current) setGridError(err.message); })
-      .finally(() => { if (id === request.current) setLoading(false); });
+      .catch((err: Error) => { if (id === request.current) setGridError(err.message); });
   };
 
   const field = useMemo(() => (grid ? new Field(grid) : null), [grid]);
@@ -225,6 +222,11 @@ export function FogMap({ stops, path, sections }: {
 
     L.polyline(coords, { color: "#0b1222", weight: 8, opacity: 0.8 }).addTo(m);
     L.polyline(coords, { color: "#8fb2e6", weight: 3.5, opacity: 0.95, className: "fm-route" }).addTo(m);
+    // The stretch already covered, drawn quieter over the route.
+    const startKm = stops.find((s) => !s.passed)?.km ?? 0;
+    const done = path.filter((p) => p[2] <= startKm).map((p) => [p[0], p[1]] as L.LatLngTuple);
+    if (done.length > 1) L.polyline(done, { color: "#5b6576", weight: 3.5, opacity: 1, dashArray: "6 6" }).addTo(m)
+      .bindTooltip("Already covered", { sticky: true, className: "fm-tip" });
     const kmOf = new Map(stops.map((s) => [s.code, s.km]));
     for (const s of sections.filter((x) => x.added_min >= 5 && kmOf.has(x.from) && kmOf.has(x.to))) {
       const k0 = kmOf.get(s.from)!, k1 = kmOf.get(s.to)!;
@@ -240,7 +242,9 @@ export function FogMap({ stops, path, sections }: {
       L.circleMarker([s.lat, s.lon], {
         radius: end ? 7 : 4.5, color: end ? "#0b0f18" : "#dbe5f3", weight: 2,
         fillColor: end ? "#f2c230" : "#0b1222", fillOpacity: 1,
-      }).addTo(m).bindTooltip(`<b>${s.name}</b><br>${hhmm(s.likely)} likely · timetable ${hhmm(s.scheduled)}`, { className: "fm-tip", direction: "top" });
+      }).addTo(m).bindTooltip(`<b>${s.name}</b><br>${s.passed
+        ? (s.actual ? `passed ${hhmm(s.actual)}` : "already passed")
+        : `${hhmm(s.likely)} likely`} · timetable ${hhmm(s.scheduled)}`, { className: "fm-tip", direction: "top" });
     });
 
     const icon = L.divIcon({ className: "fm-train-icon", html: '<span class="fm-train"><i></i></span>', iconSize: [30, 30], iconAnchor: [15, 15] });
@@ -318,7 +322,6 @@ export function FogMap({ stops, path, sections }: {
       <div className="fm-wrap">
         <div ref={el} className="fm-map" role="region" aria-label="Map of the route with a fog heatmap" />
         {!grid && !gridError && <div className="fm-overlay"><span className="spinner static" aria-hidden="true" /> Loading the fog map…</div>}
-        {grid && loading && <div className="fm-loading" role="status"><span className="spinner static" aria-hidden="true" /> Updating fog…</div>}
         <div className="fm-readout" aria-live="polite">
           <strong>{dayLabel(iso)} {hhmm(iso)}</strong>
           <span>{status}</span>

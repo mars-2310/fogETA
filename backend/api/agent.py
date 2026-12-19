@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import logging
 import os
 from datetime import datetime
@@ -29,6 +30,15 @@ if key_from_env():
 MAX_QUESTION_CHARS = 1000
 MAX_HISTORY = 10
 
+
+
+_AIRPORT_WORDS = re.compile(r"\b(international|intl|airport|arpt|airfield|aerodrome|afs|ab|af ?stn|af ?base|ap)\b\.?", re.I)
+
+
+def _town(name: str) -> str:
+    """A reading's place as a town name, without airport words (the app doesn't name sources)."""
+    town = re.sub(r"\s{2,}", " ", _AIRPORT_WORDS.sub("", name.split("/")[0].split(",")[0])).strip()
+    return town or name
 
 def _short(iso: str) -> str:
     return datetime.fromisoformat(iso).strftime("%a %H:%M")
@@ -65,14 +75,16 @@ def predict_delay(train_number: str, date: str = "", current_station: str = "",
     """
     try:
         out = run_prediction(corrected(DynamoCachedOpenMeteo(), MetarStore()), train_number, date or None,
-                             current_station or None, late_minutes)
+                             current_station or None, late_minutes, live=not current_station)
     except (BadRequest, Unavailable) as e:
         return {"error": str(e)}
     return {
         "train": out["train"], "mode": out["mode"], "summary": out["summary"]["headline"],
+        "where_now": {k: v for k, v in out["live"].items() if k != "seen"} if out.get("live") else None,
         "stops": [{
             "code": s["code"], "name": s["name"], "scheduled": _short(s["scheduled"]),
             "likely": _short(s["likely"]), "earliest": _short(s["earliest"]), "latest": _short(s["latest"]),
+            "already_passed": bool(s.get("passed")),
             "delay_min": s["delay_min"],
         } for s in out["stops"]],
         "fog_sections": [{
@@ -80,7 +92,7 @@ def predict_delay(train_number: str, date: str = "", current_station: str = "",
             "fog_from": _short(x["fog_start"]), "fog_to": _short(x["fog_end"]),
             "worst_visibility_m": x["worst_visibility_m"],
         } for x in out["sections"] if x["added_min"] >= 5],
-        "visibility_now": [f"{o['name'].split('/')[0].split(',')[0]}: {o['visibility_m']} m at {o['time'][11:]}"
+        "visibility_now": [f"{_town(o['name'])}: {o['visibility_m']} m at {o['time'][11:]}"
                            for o in out.get("observations", [])[:5]],
     }
 

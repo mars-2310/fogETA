@@ -5,6 +5,7 @@ The free plan allows 500 requests a month, so nothing is fetched twice if it can
 - the list of all stations (code, name): 1 request, kept for a week
 - a train's full schedule: 1 request the first time anyone opens that train, kept for 30 days
 - trains between two stations on a date: 1 request per search, kept for a day
+- where a running train is now: 1 request per train, kept for 10 minutes
 
 Everything goes through a `store` (files locally, DynamoDB on AWS), so every server instance
 shares what any of them fetched. RailRadar's terms allow showing its data in our own app but
@@ -28,7 +29,7 @@ log = logging.getLogger(__name__)
 
 API = "https://api.railradar.in"
 DAY = 86400
-TTL = {"directory": 7 * DAY, "stations": 7 * DAY, "train": 30 * DAY, "between": DAY}
+TTL = {"directory": 7 * DAY, "stations": 7 * DAY, "train": 30 * DAY, "between": DAY, "live": 600}
 
 
 class NotFound(LookupError):
@@ -203,6 +204,35 @@ class RailRadar:
                 "from_name": t["from"].get("name"), "to_name": t["to"].get("name"),
             } for t in body["data"].get("trains", [])]
         return self._cached(f"between:{from_code}:{to_code}:{day}", "between", fetch)
+
+    def live(self, number: str, day: str) -> dict | None:
+        """Where a train that left its origin on `day` is now, from GPS shared by passengers on board.
+        None if RailRadar has no position for that run."""
+        def fetch():
+            try:
+                d = self._request(f"/v1/trains/{quote(number)}/live", {"date": day})["data"]
+            except NotFound:
+                return {}
+            loc = d.get("currentLocation") or {}
+            if not loc.get("stationCode"):
+                return {}
+            return {
+                "status": d.get("status"), "is_live": bool(d.get("isLive")),
+                "updated": (d.get("lastUpdatedAt") or "")[:16] or None,  # IST, "YYYY-MM-DDTHH:MM"
+                "delay_min": d.get("delayMinutes") or 0,
+                "station": loc["stationCode"], "station_name": loc.get("stationName"),
+                "where": loc.get("status"), "km": loc.get("distanceFromOriginKm"),
+                "speed_kmh": loc.get("speedKmh"),
+                # Times at stations already passed. "observed" means GPS from someone on board;
+                # otherwise RailRadar estimated it from the timetable and the last observed delay.
+                "seen": [{
+                    "code": r["stationCode"],
+                    "arr": (r.get("actualArrival") or "")[:16] or None,
+                    "dep": (r.get("actualDeparture") or "")[:16] or None,
+                    "observed": r.get("provenance") == "observed",
+                } for r in d.get("route", []) if r.get("status") == "departed" and (r.get("actualArrival") or r.get("actualDeparture"))],
+            }
+        return self._cached(f"live:{number}:{day}", "live", fetch) or None
 
     def saved_trains(self) -> list[str]:
         try:

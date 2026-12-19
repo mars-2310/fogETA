@@ -75,7 +75,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, {"stations": list_stations(q.get("q", ""))})
             if url.path == "/api/predict":
                 out = run_prediction(self.provider(), q.get("train", ""), q.get("date"), q.get("at"),
-                                     q.get("late", 0), q.get("dep"))
+                                     q.get("late", 0), q.get("dep"), live=q.get("live") == "1")
                 out["source"] = "scenario" if self.scenario else "forecast"
                 return self._json(200, out)
             if url.path == "/api/fogmap":

@@ -1,16 +1,19 @@
 """Shared logic for the HTTP API and the agent tools."""
 from __future__ import annotations
 
+import logging
 import math
 import re
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
-from fogeta.cli import fmt_delay, to_json
+from fogeta.cli import fmt_delay, iso, to_json
 from fogeta.engine import predict, service_start
 from fogeta.observed import ObservedCorrection, shared_stations
 from fogeta import railradar as rr_mod
 from fogeta.timetable import DATA_DIR, load_train, train_from_data
+
+log = logging.getLogger(__name__)
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -150,7 +153,88 @@ def check_date(date: str | None) -> str:
     return date
 
 
-def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=None) -> dict:
+def live_position(train, date: str) -> dict | None:
+    """Where the train is right now, if it's running and RailRadar has a GPS position for it."""
+    if _rr is None:
+        return None
+    start = service_start(train, date, None)
+    now = datetime.now(IST).replace(tzinfo=None)
+    if not (start - timedelta(minutes=30) <= now <= start + timedelta(days=3)):
+        return None  # not left yet, or long finished: don't spend a request
+    try:
+        pos = _rr.live(train.number, date)
+    except (rr_mod.NotFound, rr_mod.Unavailable):
+        log.warning("no live position for %s", train.number, exc_info=True)
+        return None
+    if not pos or pos.get("status") not in ("running", None):
+        return None
+    try:
+        train.index_of(pos["station"])
+    except KeyError:
+        return None
+    return pos
+
+
+def _with_covered(out: dict, train, start: datetime, seen: list[dict] | None) -> None:
+    """A forecast from mid-route still shows the whole journey: the stops already passed go in
+    front, with the times the train really passed them where known (`passed: true`)."""
+    pts = train.points
+    i0 = train.index_of(out["stops"][0]["code"])
+    base = pts[i0].km
+    out["path"] = [[round(p.lat, 3), round(p.lon, 3), round(p.km, 1)] for p in pts]
+    for st in out["stops"]:
+        st["km"] = round(st["km"] + base, 1)
+    real = {x["code"]: x for x in seen or []}
+    covered = []
+    for j, p in enumerate(pts[:i0]):
+        if not (p.is_stop or j == 0):
+            continue
+        sched = start + timedelta(minutes=p.sched_dep if j == 0 else p.sched_arr)
+        r = real.get(p.code) or {}
+        actual = (r.get("dep") or r.get("arr")) if j == 0 else (r.get("arr") or r.get("dep"))
+        delay = round((datetime.fromisoformat(actual) - sched).total_seconds() / 60) if actual else None
+        t = actual or iso(sched)
+        covered.append({
+            "code": p.code, "name": p.name, "lat": round(p.lat, 3), "lon": round(p.lon, 3), "km": round(p.km, 1),
+            "scheduled": iso(sched), "likely": t, "earliest": t, "latest": t,
+            "delay_min": {"likely": delay or 0, "low": delay or 0, "high": delay or 0},
+            "passed": True, "actual": actual, "observed": bool(r.get("observed")) if actual else False,
+        })
+    out["stops"] = covered + out["stops"]
+
+
+def _conditions(out: dict, provider) -> dict | None:
+    """Time and visibility where the train is right now (or at departure if it hasn't left,
+    or on arrival if it's in), for the page's train scene."""
+    stops, path = out["stops"], out["path"]
+    times = [datetime.fromisoformat(st["likely"]) for st in stops]
+    now = datetime.now(IST).replace(tzinfo=None)
+    if now < times[0]:
+        phase, t, km = "before", times[0], stops[0]["km"]
+    elif now >= times[-1]:
+        phase, t, km = "arrived", times[-1], stops[-1]["km"]
+    else:
+        i = max(j for j in range(len(times)) if times[j] <= now)
+        span = max((times[i + 1] - times[i]).total_seconds(), 1)
+        f = (now - times[i]).total_seconds() / span
+        phase, t, km = "running", now, stops[i]["km"] + f * (stops[i + 1]["km"] - stops[i]["km"])
+    j = 0
+    while j < len(path) - 2 and path[j + 1][2] < km:
+        j += 1
+    a, b = path[j], path[min(j + 1, len(path) - 1)]
+    f = max(0.0, min(1.0, (km - a[2]) / (b[2] - a[2]))) if b[2] > a[2] else 0.0
+    lat, lon = a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])
+    try:
+        vis = provider.visibility(lat, lon, t)
+    except Exception:  # noqa: BLE001
+        log.warning("no visibility for the scene", exc_info=True)
+        return None
+    near = min(stops, key=lambda st: abs(st["km"] - km))
+    return {"phase": phase, "time": iso(t), "lat": round(lat, 3), "lon": round(lon, 3),
+            "visibility_m": round(vis), "near": near["name"]}
+
+
+def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=None, live=False) -> dict:
     train = get_train(train_number)
     date = check_date(date)
     if at:
@@ -172,6 +256,11 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
     if not train.runs_on(day):
         days = ", ".join(d.capitalize() for d in train.run_days)
         raise BadRequest(f"{train.number} doesn't leave {train.points[0].name} on {day:%A}s (it runs {days})")
+    position = None
+    if live and not at and not dep:
+        position = live_position(train, date)
+        if position:
+            at, late = position["station"], float(position["delay_min"])
     start = service_start(train, date, dep)
     pred = predict(train, start, provider, at, late)
     out = to_json(pred, start)
@@ -188,7 +277,12 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
     if hasattr(provider, "used"):
         recent = datetime.now(IST).replace(tzinfo=None) - timedelta(hours=3)
         out["observations"] = provider.used(since=recent)
+    if at:
+        _with_covered(out, train, start, (position or {}).get("seen"))
     out["inputs"] = {"date": date, "at": at, "late": late, "dep": dep or train.origin_dep_hhmm}
+    if position:
+        out["live"] = position
+    out["conditions"] = _conditions(out, provider)
     out["timetable_source"] = train.source
     return out
 

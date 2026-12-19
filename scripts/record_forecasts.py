@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from api.service import corrected, run_prediction, today_ist, train_numbers  # noqa: E402
+from api.service import BadRequest, corrected, run_prediction, today_ist, train_numbers  # noqa: E402
 from fogeta.forecast import OpenMeteoProvider  # noqa: E402
 
 COLUMNS = ["recorded_at", "train", "name", "origin_date", "destination", "scheduled_arrival",
@@ -43,7 +43,11 @@ def main():
         if new:
             w.writeheader()
         for n in a.trains or train_numbers():
-            pred = run_prediction(provider, n, a.date)
+            try:
+                pred = run_prediction(provider, n, a.date)
+            except BadRequest as e:  # e.g. the train doesn't run that day
+                print(f"{n}  skipped: {e}")
+                continue
             (out_dir / f"{n}.json").write_text(json.dumps(pred, indent=1))
             last = pred["stops"][-1]
             worst = max(pred["sections"], key=lambda s: s["added_min"])

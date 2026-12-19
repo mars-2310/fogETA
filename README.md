@@ -113,6 +113,16 @@ the repo (RailRadar's terms allow display, not bulk redistribution). Without a k
 trains below are covered. On AWS, pass the key at deploy time:
 `sam deploy --parameter-overrides RailRadarApiKey=rg_...` (stored as a NoEcho parameter).
 
+**Live position.** When a train is running, its page asks RailRadar where it is now (GPS shared by
+passengers on board; 1 request per train, kept for 10 minutes) and starts the forecast from that
+station with the current delay, so only the fog still ahead is predicted. A station and delay the
+user types in themselves always win. No position, no problem: the page falls back to the timetable.
+Stops already passed stay on the page, with the times the train really passed them where known.
+
+**The train scene follows the real moment.** The animated hero on a train's page is drawn for where
+the train is now (or at departure, or on arrival): the sky, sun, moon and stars come from the real sun
+position at that place and time, and the fog thickness from the visibility forecast there.
+
 The 20 bundled timetables come from the [RailRadar API](https://railradar.in/docs) (free plan: 500 requests a
 month; one request per train). Put your key in `.env` (git-ignored) as `RAILRADAR_API_KEY=rg_...`, then:
 
