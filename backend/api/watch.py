@@ -146,7 +146,7 @@ class SnsNotifier:
 
     def send(self, w: dict, alert: dict) -> None:
         link = os.environ.get("APP_URL", "").rstrip("/")
-        body = alert["body"] + (f"\n\nYour trip: {link}/trip?watch={w['id']}" if link else "")
+        body = alert["body"] + (f"\n\nYour trip: {link}/#/trip?watch={w['id']}" if link else "")
         self.sns.publish(TopicArn=self.topic, Subject=alert["title"][:99], Message=body,
                          MessageAttributes={"watch_id": {"DataType": "String", "StringValue": w["id"]}})
 
