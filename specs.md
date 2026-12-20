@@ -46,23 +46,24 @@ Last updated: 18 Dec 2026, 20:20 IST.
 
 1. **Where the train will be, and when.** The timetable lists every station the train passes (not just stops), giving a position-over-time trace. Passing times are smoothed by distance between commercial stops (the source rounds to the minute).
 2. **What the fog will be there, then.** Walk the route in 5 km steps. At each step, look up forecast visibility at the place and the time the train will *actually* be there (not the scheduled time).
-3. **Fog slows the train.** Speed is capped by visibility band when the cap is below the scheduled average speed.
+3. **Fog slows the train.** Speed is capped by the fog working rules for the section's signalling when the cap is below the scheduled average speed.
 4. **Knock-on effects.** A late train reaches later stretches later, which may mean thicker fog, or fog that has lifted.
 5. **Recovery.** In clear weather, a late train claws back a share of scheduled running time (timetable slack).
 6. **Stops.** A late train still dwells a minimum time; an early train never leaves before schedule.
 7. **A range, not one number.** Three parameter sets give optimistic / likely / pessimistic.
 8. **Live updates.** The user enters the station the train is at and how late it is (from NTES or Where is my Train); the simulation restarts from there. Like a maps app rerouting.
 
-### Parameters (all assumptions, to calibrate)
+### Parameters
 
-Real anchor: Indian Railways allows up to **75 km/h in fog** with fog-safe devices (raised from 60 km/h in 2022). In dense fog, loco pilots run far slower, and fog signalling rules (fewer trains per block section) add queueing.
+The limits for 75, 60, 50 and 30 km/h and the 180 m threshold are Northern Railway rules (SR 3.61/4 and GR 3.61); the rest are assumptions to calibrate. See the README for sources.
 
-| Visibility | Optimistic | Likely | Pessimistic |
+| Parameter | Optimistic | Likely | Pessimistic |
 |---|---|---|---|
-| < 50 m | 35 km/h | 25 km/h | 15 km/h |
-| < 200 m | 60 km/h | 45 km/h | 30 km/h |
-| < 500 m | 75 km/h | 75 km/h | 60 km/h |
-| < 1000 m | no cap | 100 km/h | 90 km/h |
+| Fog safe device working | yes | yes | no |
+| Absolute block, < 500 m | 75 km/h | 75 km/h | 50 km/h |
+| Automatic block, < 500 m | 75 km/h | 75 km/h | 60 km/h |
+| Automatic block, < 180 m: share run on double yellow (30 km/h) | 10% | 25% | 50% |
+| Any section, < 50 m | 35 km/h | 25 km/h | 15 km/h |
 | Forecast visibility multiplier | ×1.4 | ×1.0 | ×0.7 |
 | Recovery when late (share of running time) | 7% | 5% | 3% |
 | Minimum dwell when late | 2 min | 2 min | 2 min |

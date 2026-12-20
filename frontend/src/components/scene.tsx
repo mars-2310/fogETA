@@ -12,6 +12,7 @@ function rng(seed: number) {
 const W = 1200;
 const H = 420;
 const TRACK_Y = 330;
+const TRAIN_SCALE = 1.5; // big enough to read what's written on it
 
 /** Soft fog puffs for one layer, laid out over one screen width and drawn twice so it loops. */
 function fogLayer(seed: number, y: number, spread: number, n: number, r: number) {
@@ -60,22 +61,33 @@ interface Livery {
   stripe: string;
   stripe2?: string;
   roof: string;
+  ink: string; // lettering on the body
+  coaches: string[]; // coach codes, back to front
   front: "loco" | "vande" | "amrit";
-  loco: { body: string; band: string; stripe: string };
+  loco: { body: string; band: string; stripe: string; ink: string; bandInk: string };
 }
 
-const WAP7 = { body: "#d5d9de", band: "#b3202a", stripe: "#22407a" }; // the usual electric loco
+const WAP7 = { body: "#d5d9de", band: "#b3202a", stripe: "#22407a", ink: "#1c2433", bandInk: "#ffffff" }; // the usual electric loco
 const LIVERY: Record<TrainKind, Livery> = {
-  vande: { body: "#f2f4f7", band: "#1a2333", stripe: "#2458b8", stripe2: "#2458b8", roof: "#c5cad2", front: "vande", loco: WAP7 },
-  amrit: { body: "#e8702a", band: "#80868f", upper: true, stripe: "#ffffff", roof: "#565c66", front: "amrit",
-    loco: { body: "#e8702a", band: "#80868f", stripe: "#ffffff" } },
-  rajdhani: { body: "#a5141d", band: "#efe2bf", stripe: "#e2b44a", roof: "#5f636c", front: "loco", loco: WAP7 },
-  shatabdi: { body: "#29508f", band: "#d3d8df", stripe: "#f2c230", roof: "#5f636c", front: "loco", loco: WAP7 },
-  duronto: { body: "#e6d544", band: "#4f9f45", stripe: "#2c7436", roof: "#5f636c", front: "loco", loco: WAP7 },
-  tejas: { body: "#d8891f", band: "#3b2a1b", stripe: "#f5d27a", roof: "#5f636c", front: "loco", loco: WAP7 },
-  garib: { body: "#3d9850", band: "#f0d64a", stripe: "#1d5c2e", roof: "#5f636c", front: "loco", loco: WAP7 },
-  humsafar: { body: "#2a4e9c", band: "#e8742c", upper: true, stripe: "#f3f3f3", roof: "#5f636c", front: "loco", loco: WAP7 },
-  general: { body: "#a3222a", stripe: "#e2e4e7", stripe2: "#e2e4e7", roof: "#5f636c", front: "loco", loco: WAP7 },
+  vande: { body: "#f2f4f7", band: "#1a2333", stripe: "#2458b8", stripe2: "#2458b8", roof: "#c5cad2", ink: "#1d3d7a",
+    coaches: ["C5", "C4", "C3", "C2", "E1"], front: "vande", loco: WAP7 },
+  amrit: { body: "#e8702a", band: "#80868f", upper: true, stripe: "#ffffff", roof: "#565c66", ink: "#ffffff",
+    coaches: ["GS", "S3", "S2", "S1", "GS"], front: "amrit",
+    loco: { body: "#e8702a", band: "#80868f", stripe: "#ffffff", ink: "#ffffff", bandInk: "#ffffff" } },
+  rajdhani: { body: "#a5141d", band: "#efe2bf", stripe: "#e2b44a", roof: "#5f636c", ink: "#f6e7c1",
+    coaches: ["B3", "B2", "B1", "A1", "H1"], front: "loco", loco: WAP7 },
+  shatabdi: { body: "#29508f", band: "#d3d8df", stripe: "#f2c230", roof: "#5f636c", ink: "#ffffff",
+    coaches: ["C4", "C3", "C2", "C1", "E1"], front: "loco", loco: WAP7 },
+  duronto: { body: "#e6d544", band: "#4f9f45", stripe: "#2c7436", roof: "#5f636c", ink: "#1f4d22",
+    coaches: ["B3", "B2", "B1", "A1", "H1"], front: "loco", loco: WAP7 },
+  tejas: { body: "#d8891f", band: "#3b2a1b", stripe: "#f5d27a", roof: "#5f636c", ink: "#2b1d10",
+    coaches: ["C3", "C2", "C1", "E1", "E2"], front: "loco", loco: WAP7 },
+  garib: { body: "#3d9850", band: "#f0d64a", stripe: "#1d5c2e", roof: "#5f636c", ink: "#ffffff",
+    coaches: ["G4", "G3", "G2", "G1", "J1"], front: "loco", loco: WAP7 },
+  humsafar: { body: "#2a4e9c", band: "#e8742c", upper: true, stripe: "#f3f3f3", roof: "#5f636c", ink: "#ffffff",
+    coaches: ["B4", "B3", "B2", "B1", "B5"], front: "loco", loco: WAP7 },
+  general: { body: "#a3222a", stripe: "#e2e4e7", stripe2: "#e2e4e7", roof: "#5f636c", ink: "#ffffff",
+    coaches: ["S4", "S3", "B1", "A1", "GS"], front: "loco", loco: WAP7 },
 };
 
 type Paint = (hex: string) => string;
@@ -83,85 +95,146 @@ type Paint = (hex: string) => string;
 /** Prefix for this scene's SVG ids, so two scenes on one page don't share gradients. */
 const SceneId = createContext("s");
 
-function Coach({ x, l, paint, vande }: { x: number; l: Livery; paint: Paint; vande?: boolean }) {
+/** What's written on the train: its number, name and ends, as on the coach boards. */
+export interface TrainLabel { number: string; name: string; from: string; to: string }
+
+const upper = (t: string) => t.toUpperCase()
+  .replace(/\bEXPRESS\b/g, "EXP").replace(/\bSUPERFAST\b/g, "SF").replace(/\bJUNCTION\b/g, "JN")
+  .replace(/\s*-\s*/g, " – ").replace(/\s{2,}/g, " ").trim();
+
+/** Text squeezed to fit `w` if it would run longer (Barlow Condensed is about 0.44 em a letter). */
+function Fit({ x, y, w, size, fill, text, anchor = "middle", hindi }: {
+  x: number; y: number; w: number; size: number; fill: string; text: string; anchor?: "start" | "middle"; hindi?: boolean;
+}) {
+  const long = text.length * size * (hindi ? 0.6 : 0.44) > w;
+  return (
+    <text x={x} y={y} fontSize={size} fill={fill} textAnchor={anchor} className={hindi ? "sc-hi" : "sc-text"}
+      {...(long ? { textLength: w, lengthAdjust: "spacingAndGlyphs" } : {})}>{text}</text>
+  );
+}
+
+function Coach({ x, l, paint, vande, code, board }: { x: number; l: Livery; paint: Paint; vande?: boolean; code: string; board?: string }) {
   return (
     <g transform={`translate(${x}, 0)`}>
       <rect x="2" y="283" width="94" height="5" rx="2.5" fill={paint(l.roof)} />
       <rect x="0" y="286" width="98" height="34" rx="5" fill={paint(l.body)} className="sc-body" />
       {l.band && (l.upper
         ? <rect x="0" y="286" width="98" height="13" rx="5" fill={paint(l.band)} />
-        : <rect x="0" y="291" width="98" height={vande ? 14 : 15} fill={paint(l.band)} />)}
+        : <rect x="0" y="294.5" width="98" height="11" fill={paint(l.band)} />)}
       {vande
-        ? <><rect x="7" y="293" width="84" height="9" rx="2" className="sc-glass" /><rect x="7" y="293" width="84" height="9" rx="2" className="sc-window" /></>
-        : [12, 32, 52, 72].map((wx) => (
-          <g key={wx}><rect x={wx} y="293" width="13" height="9" rx="2" className="sc-glass" /><rect x={wx} y="293" width="13" height="9" rx="2" className="sc-window" /></g>
+        ? <><rect x="11" y="296" width="76" height="8" rx="2" className="sc-glass" /><rect x="11" y="296" width="76" height="8" rx="2" className="sc-window" /></>
+        : [14, 33, 52, 71].map((wx) => (
+          <g key={wx}><rect x={wx} y="296" width="13" height="8" rx="2" className="sc-glass" /><rect x={wx} y="296" width="13" height="8" rx="2" className="sc-window" /></g>
         ))}
       {/* doors at both ends */}
       <rect x="2.5" y="291" width="6" height="24" rx="1" className="sc-door" />
       <rect x="89.5" y="291" width="6" height="24" rx="1" className="sc-door" />
-      <rect x="0" y="309" width="98" height="3" fill={paint(l.stripe)} />
+      {/* the destination board above the windows */}
+      {board && <>
+        <rect x="11" y="287.6" width="76" height="6.6" rx="1" fill={paint("#f4efdc")} />
+        <Fit x={49} y={292.8} w={72} size={5.4} fill={paint("#141414")} text={board} />
+      </>}
+      <Fit x={11} y={308.4} w={14} size={4.4} fill={paint(l.ink)} text={code} anchor="start" />
+      <rect x="0" y="309.5" width="98" height="2.5" fill={paint(l.stripe)} />
       {l.stripe2 && <rect x="0" y="314" width="98" height="2" fill={paint(l.stripe2)} />}
       <Bogies />
     </g>
   );
 }
 
-function Bogies({ at = [14, 26, 72, 84] }: { at?: number[] }) {
+/** Underframe and wheels. `from`/`to`: where the frame runs, so it never sticks out past the body. */
+function Bogies({ at = [14, 26, 72, 84], from = 6, to = 92 }: { at?: number[]; from?: number; to?: number }) {
   return (
     <g className="sc-under">
-      <rect x="6" y="320" width="86" height="4" />
+      <rect x={from} y="320" width={to - from} height="4" />
       {at.map((wx) => <circle key={wx} cx={wx} cy="326" r="4" />)}
     </g>
   );
 }
 
-/** A locomotive facing right (or left with `flip`), boxy (WAP-7) or with a sloping nose (WAP-5, Amrit Bharat). */
-function Loco({ x, c, paint, sleek, flip }: { x: number; c: Livery["loco"]; paint: Paint; sleek?: boolean; flip?: boolean }) {
+/**
+ * A locomotive facing right (or left with `flip`), boxy (WAP-7) or with a sloping nose (WAP-5,
+ * Amrit Bharat), lettered भारतीय रेल / INDIAN RAILWAYS, with the train number on the front.
+ */
+function Loco({ x, c, paint, sleek, flip, number, title = "INDIAN RAILWAYS" }: {
+  x: number; c: Livery["loco"]; paint: Paint; sleek?: boolean; flip?: boolean; number?: string; title?: string;
+}) {
+  const id = `${useContext(SceneId)}loco${flip ? "r" : "f"}`;
+  // Rounded at the back, the nose sloping back above a vertical buffer beam (no forward lean).
+  const body = sleek
+    ? "M0 289 q0 -3 3 -3 h55 q19 0 24 18 v16 h-82 z"
+    : "M0 289 q0 -3 3 -3 h67 q10 0 12 8 v26 h-82 z";
+  // The lettering is drawn unflipped, centred on the body, so it reads the right way on either end.
+  const mid = flip ? 44 : 38;
   return (
-    <g transform={flip ? `translate(${x + 84}, 0) scale(-1, 1)` : `translate(${x}, 0)`}>
-      <rect x="4" y="282" width="62" height="5" rx="2" fill={paint("#4a4f58")} />
-      {sleek
-        ? <path d="M0 286 h60 q16 0 22 16 l2 18 h-84 z" fill={paint(c.body)} className="sc-body" />
-        : <path d="M0 286 h70 q10 0 12 8 l2 26 h-84 z" fill={paint(c.body)} className="sc-body" />}
-      <rect x="0" y="296" width={sleek ? 78 : 82} height="8" fill={paint(c.band)} />
-      <path d={sleek ? "M62 290 h10 q6 2 8 10 h-18 z" : "M66 290 h12 q3 0 3 3 v8 h-15 z"} className="sc-glass" />
-      <rect x="8" y="290" width="10" height="5" rx="1" className="sc-glass" />
-      <rect x="0" y="312" width="84" height="3" fill={paint(c.stripe)} />
-      <Bogies at={[12, 26, 58, 72]} />
-    </g>
+    <>
+      <g transform={flip ? `translate(${x + 82}, 0) scale(-1, 1)` : `translate(${x}, 0)`}>
+        <clipPath id={id}><path d={body} /></clipPath>
+        <rect x="5" y="282" width="60" height="5" rx="2" fill={paint("#4a4f58")} />
+        <path d={body} fill={paint(c.body)} className="sc-body" />
+        {/* bands and stripes follow the body's outline instead of poking out past the nose */}
+        <g clipPath={`url(#${id})`}>
+          <rect x="0" y="297" width="82" height="8" fill={paint(c.band)} />
+          <rect x="0" y="312" width="82" height="3" fill={paint(c.stripe)} />
+        </g>
+        <path d={sleek ? "M60 290 h9 q7 2 10 11 h-19 z" : "M66 290 h11 q3 0 3 3 v8 h-14 z"} className="sc-glass" />
+        {number && <>
+          {/* train number board on the nose */}
+          <rect x="61" y="306" width="19" height="5.6" rx="1" fill={paint("#11151c")} />
+          <text x="70.5" y="310.4" fontSize="4.6" textAnchor="middle" className="sc-led"
+            transform={flip ? "translate(141, 0) scale(-1, 1)" : undefined}>{number}</text>
+        </>}
+        <Bogies at={[12, 26, 56, 70]} from={5} to={77} />
+      </g>
+      <g transform={`translate(${x}, 0)`}>
+        <Fit x={mid} y={295} w={50} size={6.4} fill={paint(c.ink)} text="भारतीय रेल" hindi />
+        <Fit x={mid} y={303.2} w={54} size={5.6} fill={paint(c.bandInk)} text={title} />
+      </g>
+    </>
   );
 }
 
 /** The Vande Bharat driving car: one long aerodynamic nose, no locomotive. */
-function VandeNose({ x, l, paint }: { x: number; l: Livery; paint: Paint }) {
+function VandeNose({ x, l, paint, number }: { x: number; l: Livery; paint: Paint; number?: string }) {
   return (
     <g transform={`translate(${x}, 0)`}>
       <path d="M2 283 h50 q10 0 18 3 h-68 z" fill={paint(l.roof)} />
       <path d="M0 286 h52 q30 0 44 22 q3 6 2 12 h-98 z" fill={paint(l.body)} className="sc-body" />
       <path d="M58 289 q22 3 32 16 h-14 q-8 -10 -18 -12 z" className="sc-glass" />
-      <rect x="7" y="293" width="44" height="9" rx="2" className="sc-glass" />
-      <rect x="7" y="293" width="44" height="9" rx="2" className="sc-window" />
-      <path d="M0 309 h80 q8 0 14 -6 l2 3 q-6 7 -16 8 h-80 z" fill={paint(l.stripe)} />
+      {number && <text x="72" y="295.6" fontSize="4.4" textAnchor="middle" className="sc-led">{number}</text>}
+      <rect x="9" y="296" width="42" height="8" rx="2" className="sc-glass" />
+      <rect x="9" y="296" width="42" height="8" rx="2" className="sc-window" />
+      <Fit x={30} y={294.4} w={40} size={5.6} fill={paint(l.ink)} text="VANDE BHARAT" />
+      <Fit x={30} y={308.8} w={40} size={5} fill={paint(l.ink)} text="भारतीय रेल" hindi />
+      <path d="M0 309.5 h80 q8 0 14 -6 l2 3 q-6 7 -16 8 h-80 z" fill={paint(l.stripe)} />
       <Bogies at={[14, 26, 66, 78]} />
     </g>
   );
 }
 
-function Train({ kind, paint }: { kind: TrainKind; paint: Paint }) {
+function Train({ kind, paint, label }: { kind: TrainKind; paint: Paint; label?: TrainLabel }) {
   const id = useContext(SceneId);
   const l = LIVERY[kind];
-  const coaches = [0, 1, 2, 3, 4];
-  const lamp = l.front === "vande" ? { x: 614, y: 313 } : l.front === "amrit" ? { x: 602, y: 307 } : { x: 602, y: 306 };
+  const lamp = l.front === "vande" ? { x: 614, y: 313 } : l.front === "amrit" ? { x: 601, y: 308 } : { x: 601, y: 306 };
+  // Boards alternate, as you'd read them walking along the platform: number and ends, then the name.
+  const ends = label && `${label.number} ${upper(label.from)} – ${upper(label.to)}`;
+  const name = label && upper(label.name);
   return (
     <g className="sc-train">
-      {/* headlight beam, pointing the way the train travels */}
-      <polygon className="sc-beam" points={`${lamp.x},${lamp.y - 6} 1010,${lamp.y - 44} 1010,${lamp.y + 32}`} fill={`url(#${id}beam)`}
-        style={{ transformOrigin: `${lamp.x}px ${lamp.y}px` }} />
-      {l.front === "amrit" && <Loco x={-90} c={l.loco} paint={paint} sleek flip />}
-      {coaches.map((c) => <Coach key={c} x={c * 104} l={l} paint={paint} vande={l.front === "vande"} />)}
-      {l.front === "vande" ? <VandeNose x={520} l={l} paint={paint} />
-        : <Loco x={520} c={l.loco} paint={paint} sleek={l.front === "amrit"} />}
-      <circle cx={lamp.x} cy={lamp.y} r="3.5" className="sc-headlamp" />
+      <g transform={`translate(0 ${TRACK_Y}) scale(${TRAIN_SCALE}) translate(0 ${-TRACK_Y})`}>
+        {/* headlight beam, pointing the way the train travels */}
+        <polygon className="sc-beam" points={`${lamp.x},${lamp.y - 6} 1010,${lamp.y - 44} 1010,${lamp.y + 32}`} fill={`url(#${id}beam)`}
+          style={{ transformOrigin: `${lamp.x}px ${lamp.y}px` }} />
+        {l.front === "amrit" && <Loco x={-88} c={l.loco} paint={paint} sleek flip number={label?.number} title="AMRIT BHARAT" />}
+        {l.coaches.map((code, c) => (
+          <Coach key={c} x={c * 104} l={l} paint={paint} vande={l.front === "vande"} code={code}
+            board={label && (c % 2 ? name : ends)} />
+        ))}
+        {l.front === "vande" ? <VandeNose x={520} l={l} paint={paint} number={label?.number} />
+          : <Loco x={520} c={l.loco} paint={paint} sleek={l.front === "amrit"} number={label?.number}
+            title={l.front === "amrit" ? "AMRIT BHARAT" : "INDIAN RAILWAYS"} />}
+        <circle cx={lamp.x} cy={lamp.y} r="3.5" className="sc-headlamp" />
+      </g>
     </g>
   );
 }
@@ -229,9 +302,10 @@ function useNow(fixed?: Date) {
  * real sun position at `when` (default: now) over `lat`/`lon`, and the fog follows `visibility`
  * in metres (or `density`, 0..1, when there's no reading). The headlight shortens in thick fog.
  */
-export function FogScene({ density = 0.55, when, lat, lon, visibility, kind = "general" }: {
+export function FogScene({ density = 0.55, when, lat, lon, visibility, kind = "general", label }: {
   density?: number;
   kind?: TrainKind;
+  label?: TrainLabel;
   when?: Date;
   lat?: number;
   lon?: number;
@@ -344,7 +418,7 @@ export function FogScene({ density = 0.55, when, lat, lon, visibility, kind = "g
       {/* thick fog swallows everything beyond a few masts */}
       <rect width={W} height={H} fill={css(fogColor)} opacity={d * 0.5} />
 
-      <Train kind={kind} paint={paint} />
+      <Train kind={kind} paint={paint} label={label} />
 
       {/* track */}
       <rect x="0" y={TRACK_Y} width={W} height="4" className="sc-rail" />

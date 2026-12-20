@@ -4,16 +4,20 @@ from __future__ import annotations
 import logging
 import math
 import re
+import urllib.error
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
+from fogeta.ahead import TrainsAhead, stretches
 from fogeta.cli import fmt_delay, iso, to_json
 from fogeta.engine import predict, service_start
 from fogeta.observed import ObservedCorrection, shared_stations
-from fogeta import railradar as rr_mod
+from fogeta import alerts, railradar as rr_mod
 from fogeta.timetable import DATA_DIR, load_train, train_from_data
 
 log = logging.getLogger(__name__)
+
+WEATHER_DOWN = (urllib.error.URLError, TimeoutError)  # the weather service failed or refused
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -175,6 +179,59 @@ def live_position(train, date: str) -> dict | None:
     return pos
 
 
+AHEAD_HOURS = 5  # how recently another train must have run the track
+AHEAD_MAX_AGE_S = 1800  # a running train's record is good for this long
+# RailRadar requests each forecast may spend on this. 0 = only use records we already have: on
+# the one night we could replay (18 Dec), trains ahead didn't improve the forecast, so it isn't
+# worth the quota until scripts/backtest_ahead.py shows otherwise.
+AHEAD_NEW_REQUESTS = 0
+AHEAD_RESERVE = 100  # never spend any once the month's allowance falls to this
+
+
+def trains_ahead(train, position: dict) -> TrainsAhead | None:
+    """What trains that just ran the track ahead of this one met there. Uses records we already
+    have, plus up to AHEAD_NEW_REQUESTS new ones for the trains that covered the most of it."""
+    if _rr is None:
+        return None
+    now = datetime.now(IST).replace(tzinfo=None)
+    ours = {p.code: p.km for p in train.points[train.index_of(position["station"]):]}
+    ranked = []
+    for n in train_numbers():
+        if n == train.number:
+            continue
+        try:
+            other = _train(n)
+        except (BadRequest, Unavailable):
+            continue
+        for back in range(3):
+            day = (now - timedelta(days=back)).date()
+            start = service_start(other, day.isoformat(), None)
+            if start > now or not other.runs_on(day):
+                continue
+            kms = [ours[p.code] for p in other.points if p.code in ours
+                   and now - timedelta(hours=AHEAD_HOURS) <= start + timedelta(minutes=p.sched_dep) <= now]
+            if len(kms) >= 2 and kms[-1] - kms[0] >= 50:  # same direction, and a useful length
+                ranked.append((kms[-1] - kms[0], n, day.isoformat(), other))
+    ranked.sort(key=lambda r: r[:3], reverse=True)
+
+    found, new = [], 0
+    for _, n, day, other in ranked:
+        saved = _rr.saved_live(n, day)
+        pos = saved[1] if saved else None
+        fresh = saved and (pos.get("status") == "completed"
+                           or datetime.now().timestamp() - saved[0] < AHEAD_MAX_AGE_S)
+        left = _rr.requests_left
+        if not fresh and new < AHEAD_NEW_REQUESTS and (left is None or left > AHEAD_RESERVE):
+            new += 1
+            try:
+                pos = _rr.live(n, day, AHEAD_MAX_AGE_S)
+            except (rr_mod.NotFound, rr_mod.Unavailable):
+                log.warning("no live record for %s", n, exc_info=True)
+                new = AHEAD_NEW_REQUESTS  # it's down or used up: stop asking
+        found += stretches(other, (pos or {}).get("seen"))
+    return TrainsAhead(train, found, now)
+
+
 def _with_covered(out: dict, train, start: datetime, seen: list[dict] | None) -> None:
     """A forecast from mid-route still shows the whole journey: the stops already passed go in
     front, with the times the train really passed them where known (`passed: true`)."""
@@ -256,13 +313,14 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
     if not train.runs_on(day):
         days = ", ".join(d.capitalize() for d in train.run_days)
         raise BadRequest(f"{train.number} doesn't leave {train.points[0].name} on {day:%A}s (it runs {days})")
-    position = None
+    position = ahead = None
     if live and not at and not dep:
         position = live_position(train, date)
         if position:
             at, late = position["station"], float(position["delay_min"])
+            ahead = trains_ahead(train, position)
     start = service_start(train, date, dep)
-    pred = predict(train, start, provider, at, late)
+    pred = predict(train, start, provider, at, late, ahead=ahead)
     out = to_json(pred, start)
     final = out["stops"][-1]
     d = final["delay_min"]
@@ -282,6 +340,7 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
     out["inputs"] = {"date": date, "at": at, "late": late, "dep": dep or train.origin_dep_hhmm}
     if position:
         out["live"] = position
+        out["trains_ahead"] = ahead.to_json() if ahead else []
     out["conditions"] = _conditions(out, provider)
     out["timetable_source"] = train.source
     return out
@@ -349,7 +408,7 @@ def journey(provider, from_code: str, to_code: str, travel_date: str | None = No
     travel_date = check_date(travel_date)
     day = datetime.strptime(travel_date, "%Y-%m-%d").date()
 
-    results = []
+    results, weather_down = [], False
     for n in train_numbers():
         t = _train(n)
         codes = [s.code for s in t.stops()]
@@ -362,6 +421,12 @@ def journey(provider, from_code: str, to_code: str, travel_date: str | None = No
             out = run_prediction(provider, n, origin_date.isoformat())
         except BadRequest:
             continue  # not running that day, or outside the forecast window
+        except WEATHER_DOWN:
+            # Without the weather there's no fog forecast, but the trains still run: list them
+            # with timetable times (from the route planner) rather than failing the search.
+            log.warning("weather unavailable for the journey search", exc_info=True)
+            results, weather_down = [], True
+            break
         by_code = {s["code"]: s for s in out["stops"]}
         a, b = by_code[from_code], by_code[to_code]
         results.append({
@@ -371,26 +436,33 @@ def journey(provider, from_code: str, to_code: str, travel_date: str | None = No
         })
     results.sort(key=lambda r: r["from"]["likely"])
 
-    others, others_note = [], None
+    others, others_note, connections, hidden = [], None, [], 0
     if _rr is not None:
         try:
-            have = {r["number"] for r in results}
-            for t in _rr.between(from_code, to_code, travel_date):
-                if t["number"] in have or not t.get("dep") or not t.get("dep_day"):
-                    continue
-                dep = _at(day, t["dep"], t["dep_day"], t["dep_day"])
-                arr = _at(day, t["arr"], t["arr_day"], t["dep_day"])
-                others.append({
-                    "number": t["number"], "name": t["name"],
-                    "date": (day - timedelta(days=t["dep_day"] - 1)).isoformat(),  # when it leaves its origin
-                    "from": {"code": from_code, "name": t.get("from_name") or from_code, "scheduled": dep},
-                    "to": {"code": to_code, "name": t.get("to_name") or to_code, "scheduled": arr},
-                })
-            others.sort(key=lambda r: r["from"]["scheduled"])
+            options = _rr.plan(from_code, to_code, travel_date)
         except rr_mod.NotFound:
-            pass
+            options = []
         except rr_mod.Unavailable:
-            others_note = "Couldn't load the full list of trains on this route right now."
+            options, others_note = [], "Couldn't load the full list of trains on this route right now."
+        have = {r["number"] for r in results}
+        for o in options:
+            if o["transfers"] or len(o["legs"]) != 1:
+                continue
+            leg = o["legs"][0]
+            if leg["number"] in have or not leg["from"]["time"] or not leg["to"]["time"]:
+                continue
+            have.add(leg["number"])
+            others.append({
+                "number": leg["number"], "name": leg["name"], "date": _origin_date(leg),
+                "from": {"code": leg["from"]["code"], "name": leg["from"]["name"], "scheduled": leg["from"]["time"]},
+                "to": {"code": leg["to"]["code"], "name": leg["to"]["name"], "scheduled": leg["to"]["time"]},
+            })
+        others.sort(key=lambda r: r["from"]["scheduled"])
+        direct_min = [_minutes(r["from"]["scheduled"], r["to"]["scheduled"]) for r in results + others]
+        connections, hidden = _worth_changing(None if weather_down else provider,
+                                              [o for o in options if o["transfers"]], min(direct_min, default=None))
+    if weather_down:
+        others_note = "The fog forecast isn't available right now, so these are timetable times. Try again in a few minutes."
 
     names = {code: st["name"] for code, st in _served_stations().items()}
     for code, name in _all_station_names().items():
@@ -403,7 +475,224 @@ def journey(provider, from_code: str, to_code: str, travel_date: str | None = No
         raise BadRequest(f"No station with code {missing}" if _rr else f"No covered train stops at {missing}")
     return {"from": {"code": from_code, "name": names[from_code]},
             "to": {"code": to_code, "name": names[to_code]},
-            "date": travel_date, "trains": results, "others": others, "others_note": others_note}
+            "date": travel_date, "trains": results, "others": others, "others_note": others_note,
+            "connections": connections, "connections_hidden": hidden}
+
+
+def _minutes(a: str, b: str) -> float:
+    return (datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() / 60
+
+
+def _origin_date(leg: dict) -> str | None:
+    """When a leg's train left its origin, if we have its timetable (no request); else None."""
+    if leg["number"] not in set(train_numbers()) or not leg["from"]["time"]:
+        return None
+    t = _train(leg["number"])
+    try:
+        pt = t.points[t.index_of(leg["from"]["code"])]
+    except KeyError:
+        return None
+    # Timetable minutes count from the origin departure, so stepping back lands on it.
+    start = datetime.fromisoformat(leg["from"]["time"]) - timedelta(minutes=pt.sched_dep)
+    return start.date().isoformat()
+
+
+# Changing trains is a hassle and can go wrong, so a connection has to earn its place: it must
+# save at least this much time over the fastest way with fewer changes.
+CHANGE_SAVES_MIN, CHANGE_SAVES_SHARE, MAX_CONNECTIONS = 120, 0.2, 5
+
+
+def _worth_changing(provider, options: list[dict], direct_min: float | None) -> tuple[list[dict], int]:
+    """Itineraries with changes that are worth it (much faster than going direct, or there's no
+    direct train), fewest changes first, each checked for fog at every change."""
+    def saves_enough(minutes, than):
+        return than is None or than - minutes >= max(CHANGE_SAVES_MIN, CHANGE_SAVES_SHARE * than)
+
+    kept, best = [], {0: direct_min}
+    for o in sorted(options, key=lambda o: (len(o["transfers"]), o["minutes"] or 1e9)):
+        n = len(o["transfers"])
+        fewer = [v for k, v in best.items() if k < n and v is not None]
+        if o["minutes"] is None or not saves_enough(o["minutes"], min(fewer, default=None)):
+            continue
+        if any(o["legs"][0]["from"]["time"] == k["legs"][0]["from"]["time"] and o["legs"][-1]["to"]["time"] == k["legs"][-1]["to"]["time"] for k in kept):
+            continue  # same departure and arrival as one we have
+        kept.append(o)
+        best[n] = min(best.get(n) or 1e9, o["minutes"])
+    # ...and stay within reach of the quickest one, so the list stays short.
+    quickest = min((o["minutes"] for o in kept), default=0)
+    kept = [o for o in kept if o["minutes"] - quickest <= max(CHANGE_SAVES_MIN * 2, 0.3 * quickest)]
+    kept = sorted(kept, key=lambda o: (len(o["transfers"]), o["minutes"]))[:MAX_CONNECTIONS]
+    hidden = len(options) - len(kept)
+    for o in kept:
+        for x in o["transfers"]:  # plans cached before walk_to was a plain name
+            if isinstance(x.get("walk_to"), dict):
+                x["walk_to"] = x["walk_to"].get("name") or x["walk_to"].get("code")
+        _fog_check(provider, o)
+    kept.sort(key=lambda o: o["legs"][-1]["to"]["time"] or "")
+    return kept, hidden
+
+
+def _fog_check(provider, option: dict) -> None:
+    """Fog delay for each leg whose train we have a timetable for (no extra request), and whether
+    that delay could make you miss the next train."""
+    for leg in option["legs"]:
+        leg["fog"] = None
+        leg["date"] = origin = _origin_date(leg)
+        if not origin or provider is None:
+            continue
+        try:
+            out = run_prediction(provider, leg["number"], origin)
+        except (BadRequest, Unavailable, *WEATHER_DOWN):
+            continue
+        by = {st["code"]: st for st in out["stops"]}
+        a, b = by.get(leg["from"]["code"]), by.get(leg["to"]["code"])
+        if a and b:
+            leg["fog"] = {"from": _stop_view(a), "to": _stop_view(b)}
+    for i, x in enumerate(option["transfers"]):
+        fog = option["legs"][i].get("fog")
+        x["fog"] = None
+        if fog and x.get("wait_min") is not None:
+            late, worst = fog["to"]["delay_min"]["likely"], fog["to"]["delay_min"]["high"]
+            margin = x["wait_min"] - 15  # time to get off, find the platform and board
+            x["fog"] = {"incoming_late_min": late, "incoming_worst_min": worst,
+                        "status": "missed" if late > margin else "tight" if worst > margin else "ok"}
+
+
+# ---------- a trip on several trains: will I make the change? ----------
+
+CHANGE_MIN = 15  # to get off, cross to another platform and board
+MAX_LEGS = 5
+
+
+def _parse_legs(text: str) -> list[dict]:
+    """"12301.PRYJ.CNB.2026-12-20T02:40~15xxx.CNB.KSJ.2026-12-20T09:10": train, from, to, and when
+    it leaves `from` (IST, as in its timetable)."""
+    legs = []
+    for part in [p for p in (text or "").split("~") if p.strip()]:
+        bits = part.strip().split(".")
+        if len(bits) != 4:
+            raise BadRequest("Each leg is train.FROM.TO.YYYY-MM-DDTHH:MM")
+        number, a, b, dep = bits[0], bits[1].upper(), bits[2].upper(), bits[3]
+        try:
+            dep_t = datetime.fromisoformat(dep)
+        except ValueError:
+            raise BadRequest(f"Bad departure time {dep!r}")
+        legs.append({"number": number, "from": a, "to": b, "dep": dep_t})
+    if not legs:
+        raise BadRequest("Choose at least one train")
+    if len(legs) > MAX_LEGS:
+        raise BadRequest(f"At most {MAX_LEGS} trains in one trip")
+    for x, y in zip(legs, legs[1:]):
+        if x["to"] != y["from"]:
+            raise BadRequest(f"Train {y['number']} starts at {y['from']}, but the train before ends at {x['to']}")
+    return legs
+
+
+def _chance(arrive: dict, depart: dict, change: float = CHANGE_MIN, n: int = 4000) -> float:
+    """Chance of making a change with a fixed time to change trains. Fog only."""
+    return alerts.chance(arrive, depart, (change, change, change), n)
+
+
+def _next_trains(at: str, to: str, after: datetime, worst: datetime, skip: str, slowest: float = CHANGE_MIN) -> list[dict]:
+    """Direct trains from `at` to `to` you could still catch after arriving at `after` (likely)
+    or `worst` (worst case). Uses the route planner (1 request per station pair a day, cached)."""
+    if _rr is None:
+        return []
+    found = []
+    for day in sorted({after.date(), (after + timedelta(days=1)).date()}):
+        try:
+            options = _rr.plan(at, to, day.isoformat())
+        except (rr_mod.NotFound, rr_mod.Unavailable):
+            continue
+        for o in options:
+            if o["transfers"] or len(o["legs"]) != 1:
+                continue
+            leg = o["legs"][0]
+            if leg["number"] == skip or not leg["from"]["time"] or not leg["to"]["time"]:
+                continue
+            dep = datetime.fromisoformat(leg["from"]["time"])
+            if dep < after + timedelta(minutes=CHANGE_MIN) or any(f["number"] == leg["number"] for f in found):
+                continue
+            found.append({"number": leg["number"], "name": leg["name"],
+                          "from": {"code": at, "name": leg["from"]["name"], "scheduled": leg["from"]["time"]},
+                          "to": {"code": leg["to"]["code"], "name": leg["to"]["name"], "scheduled": leg["to"]["time"]},
+                          "safe": dep >= worst + timedelta(minutes=slowest),
+                          "leg": f"{leg['number']}.{at}.{leg['to']['code']}.{leg['from']['time']}"})
+        if len(found) >= 3:
+            break
+    found.sort(key=lambda f: f["from"]["scheduled"])
+    return found[:3]
+
+
+def _departure(t, pt, stop: dict) -> dict:
+    """Forecast times at a stop are arrivals; you board at departure. A late train leaves after a
+    short stop; an on-time one waits for its timetabled departure."""
+    view = _stop_view(stop)
+    if pt is t.points[0]:
+        return view  # the origin's times already are departures
+    dwell = pt.sched_dep - pt.sched_arr
+    sched_dep = datetime.fromisoformat(view["scheduled"]) + timedelta(minutes=dwell)
+    shift = lambda iso: max(sched_dep, datetime.fromisoformat(iso) + timedelta(minutes=min(dwell, 2))).isoformat(timespec="minutes")
+    out = {"scheduled": sched_dep.isoformat(timespec="minutes"),
+           "likely": shift(view["likely"]), "earliest": shift(view["earliest"]), "latest": shift(view["latest"])}
+    late = lambda iso: round((datetime.fromisoformat(iso) - sched_dep).total_seconds() / 60)
+    out["delay_min"] = {"likely": late(out["likely"]), "low": late(out["earliest"]), "high": late(out["latest"])}
+    return out
+
+
+def trip(provider, legs_text: str, pace: str = "normal", now: datetime | None = None) -> dict:
+    """Forecast every train of a trip (from its live position when it's running) and, at each
+    change, the chance of making the next train, with the next ones you could catch instead.
+    pace: how quickly you change trains (quick, normal, luggage; see fogeta.alerts)."""
+    legs = _parse_legs(legs_text)
+    if pace not in alerts.PACE:
+        raise BadRequest(f"pace must be one of {', '.join(alerts.PACE)}")
+    now = now or datetime.now(IST).replace(tzinfo=None)
+    out = []
+    for leg in legs:
+        t = get_train(leg["number"])  # may fetch the timetable (1 request, then saved)
+        codes = [p.code for p in t.points]
+        if leg["from"] not in codes or leg["to"] not in codes or codes.index(leg["from"]) >= codes.index(leg["to"]):
+            raise BadRequest(f"{t.number} doesn't run from {leg['from']} to {leg['to']}")
+        pt = t.points[t.index_of(leg["from"])]
+        origin = (leg["dep"] - timedelta(minutes=pt.sched_dep)).date().isoformat()
+        pred = run_prediction(provider, t.number, origin, live=True)
+        by = {st["code"]: st for st in pred["stops"]}
+        a, b = by.get(leg["from"]), by.get(leg["to"])
+        if not a or not b:
+            raise BadRequest(f"{t.number} doesn't stop at {leg['from'] if not a else leg['to']}")
+        out.append({"number": t.number, "name": t.name, "date": origin,
+                    "from": {"code": a["code"], "name": a["name"], "passed": bool(a.get("passed")), **_departure(t, pt, a)},
+                    "to": {"code": b["code"], "name": b["name"], "passed": bool(b.get("passed")), **_stop_view(b)},
+                    "live": pred.get("live")})
+    changes = []
+    for i, (x, y) in enumerate(zip(out, out[1:])):
+        # The arriving train's last GPS report: the older it is, the later it could really be.
+        silent = None if x["to"]["passed"] else alerts.silence((x.get("live") or {}).get("updated"), now)
+        conf = "arrived" if x["to"]["passed"] else alerts.confidence(silent)
+        arrive, depart = alerts.widen(x["to"], silent), y["from"]
+        change = alerts.change_time(arrive["code"], pace)
+        p = alerts.chance(arrive, depart, change)
+        late_arrival = datetime.fromisoformat(arrive["likely"])
+        changes.append({
+            "at": {"code": arrive["code"], "name": arrive["name"]},
+            "arrive": _stop_view(arrive), "depart": _stop_view(depart),
+            "planned_min": round(_minutes(arrive["scheduled"], depart["scheduled"])),
+            "likely_min": round(_minutes(arrive["likely"], depart["likely"])),
+            "worst_min": round(_minutes(arrive["latest"], depart["earliest"])),
+            "change_min": list(change),
+            "chance": round(p, 3),
+            "status": "safe" if p >= 0.9 else "tight" if p >= 0.5 else "miss",
+            "confidence": conf,
+            "silent_min": round(silent) if silent is not None else None,
+            "minutes_left": round(_minutes(now.isoformat(timespec="minutes"), depart["likely"])),
+            "alternatives": [] if p >= 0.9 else _next_trains(
+                arrive["code"], legs[i + 1]["to"],
+                # you only need another train if you missed this one, so not one that leaves before it
+                max(late_arrival, datetime.fromisoformat(depart["scheduled"]) - timedelta(minutes=change[0])),
+                datetime.fromisoformat(arrive["latest"]), y["number"], change[2]),
+        })
+    return {"legs": out, "changes": changes, "change_min": CHANGE_MIN, "pace": pace, "checked": now.isoformat(timespec="minutes")}
 
 
 MAX_MAP_CELLS = 450

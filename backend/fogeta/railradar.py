@@ -6,6 +6,7 @@ The free plan allows 500 requests a month, so nothing is fetched twice if it can
 - a train's full schedule: 1 request the first time anyone opens that train, kept for 30 days
 - trains between two stations on a date: 1 request per search, kept for a day
 - where a running train is now: 1 request per train, kept for 10 minutes
+- ways to get from one station to another on a date (direct and with changes): 1 request, kept a day
 
 Everything goes through a `store` (files locally, DynamoDB on AWS), so every server instance
 shares what any of them fetched. RailRadar's terms allow showing its data in our own app but
@@ -29,7 +30,7 @@ log = logging.getLogger(__name__)
 
 API = "https://api.railradar.in"
 DAY = 86400
-TTL = {"directory": 7 * DAY, "stations": 7 * DAY, "train": 30 * DAY, "between": DAY, "live": 600}
+TTL = {"directory": 7 * DAY, "stations": 7 * DAY, "train": 30 * DAY, "between": DAY, "plan": DAY, "live": 600}
 
 
 class NotFound(LookupError):
@@ -120,10 +121,15 @@ class RailRadar:
         self.key, self.store, self.timeout = key, store, timeout
         self._mem: dict[str, tuple[float, object]] = {}
         self._lock = threading.Lock()
+        self.requests_left: int | None = None  # this month, as of the last request
 
-    def _request(self, path: str, params: dict | None = None):
+    def _request(self, path: str, params: dict | None = None, body: dict | None = None):
         url = f"{API}{path}" + (f"?{urlencode(params)}" if params else "")
-        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.key}", "User-Agent": "FogETA/1.0"})
+        headers = {"Authorization": f"Bearer {self.key}", "User-Agent": "FogETA/1.0"}
+        data = None
+        if body is not None:
+            data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
+        req = urllib.request.Request(url, data=data, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 left = r.headers.get("X-RateLimit-Remaining-Month")
@@ -136,24 +142,26 @@ class RailRadar:
             raise Unavailable(f"RailRadar answered {e.code}") from e
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise Unavailable(f"RailRadar unreachable: {e}") from e
+        if left and left.isdigit():
+            self.requests_left = int(left)
         log.info(json.dumps({"railradar": path, "requests_left_this_month": left}))
         if not body.get("success", True):
             raise NotFound(path)
         return body
 
-    def _cached(self, key: str, kind: str, fetch):
+    def _cached(self, key: str, kind: str, fetch, ttl: float | None = None):
         """Memory, then the shared store, then RailRadar. A stale copy beats no copy if RailRadar fails."""
-        now = time.time()
+        now, ttl = time.time(), TTL[kind] if ttl is None else ttl
         with self._lock:
             hit = self._mem.get(key)
-        if hit and now - hit[0] < TTL[kind]:
+        if hit and now - hit[0] < ttl:
             return hit[1]
         stored = None
         try:
             stored = self.store.get(key)
         except Exception:  # noqa: BLE001
             log.warning("store read failed for %s", key, exc_info=True)
-        if stored and now - stored[0] < TTL[kind]:
+        if stored and now - stored[0] < ttl:
             with self._lock:
                 self._mem[key] = stored
             return stored[1]
@@ -205,7 +213,7 @@ class RailRadar:
             } for t in body["data"].get("trains", [])]
         return self._cached(f"between:{from_code}:{to_code}:{day}", "between", fetch)
 
-    def live(self, number: str, day: str) -> dict | None:
+    def live(self, number: str, day: str, max_age: float | None = None) -> dict | None:
         """Where a train that left its origin on `day` is now, from GPS shared by passengers on board.
         None if RailRadar has no position for that run."""
         def fetch():
@@ -230,9 +238,64 @@ class RailRadar:
                     "arr": (r.get("actualArrival") or "")[:16] or None,
                     "dep": (r.get("actualDeparture") or "")[:16] or None,
                     "observed": r.get("provenance") == "observed",
-                } for r in d.get("route", []) if r.get("status") == "departed" and (r.get("actualArrival") or r.get("actualDeparture"))],
+                } for r in d.get("route", []) if r.get("status") in ("departed", "at-station") and (r.get("actualArrival") or r.get("actualDeparture"))],
             }
-        return self._cached(f"live:{number}:{day}", "live", fetch) or None
+        return self._cached(f"live:{number}:{day}", "live", fetch, max_age) or None
+
+    def saved_live(self, number: str, day: str) -> tuple[float, dict] | None:
+        """(fetched_at, position) if we already have one, however old. Never makes a request."""
+        key = f"live:{number}:{day}"
+        with self._lock:
+            hit = self._mem.get(key)
+        try:
+            return hit or self.store.get(key)
+        except Exception:  # noqa: BLE001
+            log.warning("store read failed for %s", key, exc_info=True)
+            return None
+
+    def plan(self, from_code: str, to_code: str, day: str) -> list[dict]:
+        """Every sensible way from one station to another leaving on `day`: direct trains and
+        itineraries with up to two changes, from RailRadar's route planner. Each option is
+        {legs: [...], transfers: [...], minutes, km}; a direct train is one leg, no transfers."""
+        def stop(x: dict, key: str) -> dict:
+            hhmm = x.get(key)
+            return {"code": x["code"], "name": x.get("name") or x["code"],
+                    "time": f"{x['date']}T{hhmm[:5]}" if hhmm and x.get("date") else None}
+
+        def station_name(s):
+            """The station you go on to when the next train leaves from another one in the city."""
+            return (s.get("name") or s.get("code")) if isinstance(s, dict) else s
+
+        def leg(l: dict) -> dict:
+            t = l["train"]
+            return {"number": t["number"], "name": t["name"], "category": t.get("category"),
+                    "classes": t.get("classes") or [], "from": stop(l["from"], "departure"),
+                    "to": stop(l["to"], "arrival"), "minutes": l.get("durationMinutes"), "km": l.get("distanceKm"),
+                    "usual_delay_min": l.get("expectedDelayMinutes") if l.get("delayKnown") else None}
+
+        def option(legs: list[dict], transfers: list[dict], minutes, km) -> dict:
+            return {"legs": [leg(l) for l in legs], "minutes": minutes, "km": km, "transfers": [{
+                "code": x["station"]["code"], "name": x["station"].get("name"), "wait_min": x.get("waitMinutes"),
+                "risk": x.get("risk"), "probability": x.get("connectionProbability"),
+                "overnight": bool(x.get("overnightHalt")),
+                "walk_to": station_name((x.get("changeStations") or {}).get("to")),
+                "backup": x.get("backup"),
+            } for x in transfers]}
+
+        def fetch():
+            body = self._request("/v1/journeys/plan", body={
+                "stops": [from_code, to_code], "date": day, "maxTransfers": 2, "maxItineraries": 20})
+            out = []
+            for seg in body["data"].get("segments", [])[:1]:
+                p = seg.get("plan") or {}
+                for d in p.get("direct", []):
+                    legs = d.get("legs") or [d]
+                    out.append(option(legs, [], d.get("totalDurationMinutes") or d.get("durationMinutes"),
+                                      d.get("totalDistanceKm") or d.get("distanceKm")))
+                for it in p.get("itineraries", []):
+                    out.append(option(it["legs"], it.get("transfers", []), it.get("totalDurationMinutes"), it.get("totalDistanceKm")))
+            return out
+        return self._cached(f"plan:{from_code}:{to_code}:{day}", "plan", fetch)
 
     def saved_trains(self) -> list[str]:
         try:

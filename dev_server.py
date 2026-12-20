@@ -24,10 +24,11 @@ DIST = ROOT / "frontend" / "dist"
 sys.path.insert(0, str(ROOT / "backend"))
 
 from api.service import (BadRequest, Unavailable, corrected, fog_map, journey, list_stations,  # noqa: E402
-                         list_trains, run_prediction, search_trains, set_railradar)
+                         list_trains, run_prediction, search_trains, set_railradar, trip)
 from fogeta.railradar import LocalStore, RailRadar, key_from_env  # noqa: E402
 from fogeta.forecast import FogNightScenario, OpenMeteoProvider  # noqa: E402
 from fogeta.observed import shared_stations  # noqa: E402
+from api import watch as watch_mod  # noqa: E402
 
 FORECAST_TTL_S = 3600
 
@@ -38,18 +39,20 @@ class SharedForecast:
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.provider, self.born = OpenMeteoProvider(), time.time()
+        self.provider, self.born = OpenMeteoProvider(cache_dir=ROOT / ".cache" / "forecast"), time.time()
 
     def get(self):
         with self.lock:
             if time.time() - self.born > FORECAST_TTL_S:
-                self.provider, self.born = OpenMeteoProvider(), time.time()
+                self.provider, self.born = OpenMeteoProvider(cache_dir=ROOT / ".cache" / "forecast"), time.time()
             return self.provider
 
 
 class Handler(SimpleHTTPRequestHandler):
     scenario = False
     forecast = None
+    watches = watch_mod.LocalWatchStore(ROOT / ".cache" / "watches")
+    notifier = watch_mod.LogNotifier()
 
     def provider(self):
         return FogNightScenario() if self.scenario else corrected(self.forecast.get(), wait=False)
@@ -82,6 +85,15 @@ class Handler(SimpleHTTPRequestHandler):
                 out = fog_map(self.provider(), q.get("train"), q.get("start"), q.get("hours", 24), q.get("bbox"))
                 out["source"] = "scenario" if self.scenario else "forecast"
                 return self._json(200, out)
+            if url.path == "/api/trip":
+                return self._json(200, trip(self.provider(), q.get("legs", ""), q.get("pace") or "normal"))
+            if url.path == "/api/watch":
+                w = self.watches.get(q.get("id", ""))
+                if not w:
+                    return self._json(404, {"error": "This watch has ended or doesn't exist"})
+                if q.get("check") == "1":
+                    w = watch_mod.check_watch(self.provider(), self.watches, self.notifier, w)
+                return self._json(200, watch_mod.public(w))
             if url.path == "/api/journey":
                 out = journey(self.provider(), q.get("from", ""), q.get("to", ""), q.get("date"))
                 out["source"] = "scenario" if self.scenario else "forecast"
@@ -93,6 +105,33 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(503, {"error": str(e)})
         except (urllib.error.URLError, TimeoutError) as e:
             return self._json(502, {"error": f"Weather forecast unavailable right now: {e}"})
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        if url.path != "/api/watch":
+            return self._json(404, {"error": "Unknown API path"})
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
+            w = watch_mod.create_watch(self.provider(), self.watches, self.notifier, body.get("legs", ""),
+                                       body.get("pace") or "normal", body.get("email"))
+            return self._json(201, watch_mod.public(w))
+        except ValueError as e:  # BadRequest, or bad JSON
+            return self._json(400, {"error": str(e)})
+        except Unavailable as e:
+            return self._json(503, {"error": str(e)})
+        except (urllib.error.URLError, TimeoutError) as e:
+            return self._json(502, {"error": f"Weather forecast unavailable right now: {e}"})
+
+    def do_DELETE(self):
+        url = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if url.path != "/api/watch":
+            return self._json(404, {"error": "Unknown API path"})
+        try:
+            watch_mod.stop_watch(self.watches, self.notifier, q.get("id", ""))
+        except BadRequest as e:
+            return self._json(404, {"error": str(e)})
+        return self._json(200, {"stopped": True})
 
     def _json(self, status, body):
         data = json.dumps(body).encode()
@@ -107,6 +146,21 @@ class Handler(SimpleHTTPRequestHandler):
             super().log_message(fmt, *args)
 
 
+WATCH_EVERY_S = 600  # like the EventBridge schedule on AWS
+
+
+def watch_loop(handler):
+    """Recheck watched trips every 10 minutes, as EventBridge does on AWS."""
+    while True:
+        time.sleep(WATCH_EVERY_S)
+        try:
+            n = watch_mod.run_watches(handler.provider(handler), handler.watches, handler.notifier)
+            if n:
+                print(f"rechecked {n} watched trip(s)")
+        except Exception as e:  # keep the loop alive
+            print(f"watch check failed: {e}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8000)
@@ -119,6 +173,7 @@ def main():
         set_railradar(RailRadar(key, LocalStore(ROOT / ".cache" / "railradar" / "store")))
     if not a.scenario_fog:
         shared_stations(wait=False)  # start fetching airport reports now, in the background
+    threading.Thread(target=watch_loop, args=(Handler,), daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(DIST)))
     mode = "test fog night" if a.scenario_fog else "Open-Meteo forecast + live airport reports"
     app = f"app at http://localhost:{a.port}" if DIST.exists() else "run `bun run dev` in frontend/ for the app"

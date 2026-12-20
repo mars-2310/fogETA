@@ -10,7 +10,7 @@ export const place = (name: string) =>
   name.split("/")[0].split(",")[0]
     .replace(/\b(international|intl|airport|arpt|airfield|air ?port|aerodrome|afs|ab|af ?stn|af ?base|ap)\b\.?/gi, "")
     .replace(/\s{2,}/g, " ").trim() || name;
-import { FogScene, Logo, TrainLoader, type TrainKind } from "./scene";
+import { FogScene, Logo, TrainLoader, type TrainKind, type TrainLabel } from "./scene";
 
 export function Header() {
   const { pathname, search } = useLocation();
@@ -30,14 +30,14 @@ export function Header() {
 
 /** Every page: the top bar, a night-fog hero with the page's headline, then the content. */
 /** What the hero scene shows: a moment and place, and how far you can see there. */
-export interface SceneConditions { when?: Date; lat?: number; lon?: number; visibility?: number | null; note?: string; kind?: TrainKind }
+export interface SceneConditions { when?: Date; lat?: number; lon?: number; visibility?: number | null; note?: string; kind?: TrainKind; label?: TrainLabel }
 
 export function Page({ hero, density, scene, children }: { hero: ReactNode; density?: number; scene?: SceneConditions; children: ReactNode }) {
   return (
     <>
       <Header />
       <section className="hero">
-        <FogScene density={density} when={scene?.when} lat={scene?.lat} lon={scene?.lon} visibility={scene?.visibility} kind={scene?.kind} />
+        <FogScene density={density} when={scene?.when} lat={scene?.lat} lon={scene?.lon} visibility={scene?.visibility} kind={scene?.kind} label={scene?.label} />
         <div className="hero-inner">{hero}</div>
         {scene?.note && <p className="scene-note">{scene.note}</p>}
       </section>
@@ -141,10 +141,16 @@ export function StationField({ id, labelText, value, onChange, stations }: {
   }, [text, stations]);
   const options = [...stations, ...found.filter((f) => !stations.some((s) => s.code === f.code))];
 
-  // Show the chosen station's full name when the code changes from outside (e.g. swap).
+  // Show the chosen station's full name when the code changes from outside (e.g. swap, or a link).
   useEffect(() => {
-    const s = stations.find((x) => x.code === value);
+    const s = stations.find((x) => x.code === value) ?? found.find((x) => x.code === value);
     if (s && text !== label(s)) setText(label(s));
+    if (value && !s) {
+      api.searchStations(value).then((r) => {
+        const hit = r.find((x) => x.code === value);
+        if (hit) { setFound((f) => [...f, hit]); setText(label(hit)); }
+      }).catch(() => {});
+    }
     if (!value && stations.some((x) => label(x) === text)) setText("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, stations]);

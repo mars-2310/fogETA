@@ -7,6 +7,7 @@
       "dependencies": {
         "@fontsource/barlow-condensed": "^5.3.1",
         "@fontsource/noto-sans": "^5.3.1",
+        "@fontsource/noto-sans-devanagari": "5.2.6",
         "leaflet": "1.9.4",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -26,6 +27,8 @@
     "@fontsource/barlow-condensed": ["@fontsource/barlow-condensed@5.3.1", "", {}, "sha512-SEowCWoitdlMlYn4zSME7DcmpLwU5KFOnoyetqwJ7FowreqvUlBVIF1vD4csKU8zEcRMOlcE8yBmf0nuJKXBrg=="],
 
     "@fontsource/noto-sans": ["@fontsource/noto-sans@5.3.1", "", {}, "sha512-jCGTbYXOPiAZJXQdxQU9DXhjBxLyfd4htSC8rcy0S7KQg0jsHQ7XfCasA4Uoth4ehDe4r+dhSpFb+Jy7ZRoohA=="],
+
+    "@fontsource/noto-sans-devanagari": ["@fontsource/noto-sans-devanagari@5.2.6", "", {}, "sha512-X9ZpKcSiSbx52XaVW1T6BW+e/YmUZlxd9y5fK3YyJZxxLKOk9QhoSEPpXoW7YcoBIgK98qRW8UrXSyvaa2GNpw=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.163.0", "", {}, "sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w=="],
 

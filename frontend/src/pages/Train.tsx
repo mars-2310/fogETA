@@ -100,12 +100,13 @@ export default function Train() {
   const c = pred?.conditions;
   const seeing = c && `${visibilityLabel(c.visibility_m).toLowerCase()}, ${c.visibility_m >= 1000 ? `${(c.visibility_m / 1000).toFixed(1)} km` : `${c.visibility_m} m`}`;
   const kind = trainKind(train.name);
+  const label = { number: train.number, name: train.name, from: train.from.name, to: train.to.name };
   const scene = c ? {
-    kind, when: parseIST(c.time), lat: c.lat, lon: c.lon, visibility: c.visibility_m,
+    kind, label, when: parseIST(c.time), lat: c.lat, lon: c.lon, visibility: c.visibility_m,
     note: c.phase === "running" ? `Now near ${c.near} · ${hhmm(c.time)} · ${seeing}`
       : c.phase === "before" ? `At departure from ${c.near} · ${hhmm(c.time)}, ${dayLabel(c.time)} · ${seeing} expected`
       : `On arrival at ${c.near} · ${hhmm(c.time)} · ${seeing}`,
-  } : { kind };
+  } : { kind, label };
 
   const hero = (
     <>
@@ -212,6 +213,8 @@ function Forecast({ pred, train, from, to, late, link }: {
           <Link to={link({ at: null, late: null })}>Back to the full forecast</Link>
         </div>
       )}
+
+      <TripLink stops={stops} from={from} to={to} train={train.number} />
 
       <ul className="stats">
         <li className="stat" style={{ ["--i" as string]: "0" }}>
@@ -332,5 +335,19 @@ function Forecast({ pred, train, from, to, late, link }: {
         </form>
       </section>
     </>
+  );
+}
+
+/** Catching another train after this one? Start a trip with this train as the first leg. */
+function TripLink({ stops, from, to, train }: { stops: PredictedStop[]; from: string; to: string; train: string }) {
+  const a = stops.find((s) => s.code === from) ?? stops[0];
+  const b = stops.find((s) => s.code === to) ?? stops[stops.length - 1];
+  if (!a || !b || a === b) return null;
+  const leg = `${train}.${a.code}.${b.code}.${a.scheduled}`;
+  return (
+    <p className="trip-link">
+      Catching another train at {b.name}?{" "}
+      <Link to={`/trip?stops=${a.code},${b.code},&date=${dayKey(a.scheduled)}&legs=${leg}~`}>Check your connection <span aria-hidden="true">→</span></Link>
+    </p>
   );
 }

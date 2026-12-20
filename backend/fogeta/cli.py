@@ -57,7 +57,7 @@ def to_json(pred, start):
             "delay_min": {"likely": round(s.delay_min), "low": round(o.delay_min), "high": round(p.delay_min)},
         } for s, _, o, p in pred.stop_table()],
         "sections": [{
-            "from": x.from_code, "to": x.to_code, "added_min": round(x.added_min),
+            "from": x.from_code, "to": x.to_code, "added_min": round(x.added_min), "ahead_min": round(x.ahead_min),
             "fog_km": round(x.fog_km), "worst_visibility_m": None if x.worst_vis_m == float("inf") else round(x.worst_vis_m),
             "fog_start": iso(x.fog_start),
             "fog_end": iso(x.fog_end),

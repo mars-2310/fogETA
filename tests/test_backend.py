@@ -7,6 +7,7 @@ import io
 import json
 import os
 import sys
+import urllib.error
 import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -299,13 +300,31 @@ VB = {"success": True, "data": {
     ]}}
 
 
+def _leg(number, name, a, dep, b, arr, minutes, day="2026-12-20"):
+    return {"train": {"number": number, "name": name, "classes": ["3A"]}, "durationMinutes": minutes,
+            "from": {"code": a, "name": a, "departure": dep, "date": day},
+            "to": {"code": b, "name": b, "arrival": arr, "date": day}}
+
+
+# NDLS to CNB: the Vande Bharat direct in 4 h 8 min, and a change at Aligarh taking 8 h 40 min.
+PLAN = {"data": {"segments": [{"plan": {
+    "direct": [_leg("22436", "New Delhi - Varanasi Vande Bharat Express", "NDLS", "06:00", "CNB", "10:08", 248)],
+    "itineraries": [{"legs": [_leg("12001", "Shatabdi", "NDLS", "06:00", "ALJN", "07:30", 90),
+                              _leg("12002", "Shatabdi", "ALJN", "09:00", "CNB", "14:40", 340)],
+                     "transfers": [{"station": {"code": "ALJN", "name": "Aligarh"}, "waitMinutes": 90, "risk": "safe"}],
+                     "totalDurationMinutes": 520}],
+}}]}}
+
+
 class FakeRailRadar(rr.RailRadar):
     def __init__(self, tmp_path):
         super().__init__("test", rr.LocalStore(tmp_path))
         self.calls = []
 
-    def _request(self, path, params=None):
+    def _request(self, path, params=None, body=None):
         self.calls.append(path)
+        if path == "/v1/journeys/plan":
+            return PLAN
         if path == "/v1/lookup/trains/compressed":
             return {"data": "22436|New Delhi - Varanasi Vande Bharat Express|NDLS|BSB\n12301|Howrah Rajdhani|HWH|NDLS\n"}
         if path == "/v1/lookup/stations":
@@ -445,3 +464,371 @@ def test_prediction_reports_conditions_for_the_scene(table, fake_weather):
     c = body["conditions"]
     assert code == 200 and c["phase"] in ("before", "running", "arrived")
     assert c["visibility_m"] > 0 and c["near"] and 20 < c["lat"] < 30
+
+
+def test_fog_speed_rules():
+    from fogeta.engine import SCENARIOS, FogParams
+    p = FogParams()
+    assert p.cap(600) is None and p.cap(600, automatic=True) is None
+    assert p.cap(300) == p.cap(300, automatic=True) == 75  # SR 3.61/4 with a fog safe device
+    assert p.cap(150) == 75 and 30 < p.cap(150, automatic=True) < 75  # some double yellows
+    assert p.cap(40) == p.cap(40, automatic=True) == 25
+    for auto in (False, True):
+        for vis in (40, 100, 300):
+            o, lk, pe = (SCENARIOS[s].cap(vis, auto) for s in ("optimistic", "likely", "pessimistic"))
+            assert o >= lk >= pe
+
+
+def test_automatic_sections():
+    from fogeta.signalling import automatic_hops
+    from fogeta.timetable import load_train
+
+    def km(number):
+        pts = load_train(number).points
+        return sum(b.km - a.km for a, b, auto in zip(pts, pts[1:], automatic_hops(pts)) if auto)
+    assert km("12301") == pytest.approx(763, abs=2) == km("12302")  # Ghaziabad to Pt. DDU, both ways
+    assert km("12004") == pytest.approx(483, abs=2)  # Ghaziabad to Kanpur to Lucknow (ends at LJN)
+    assert km("12555") == pytest.approx(483, abs=2)  # the same line, via LKO
+    assert km("12002") == 0  # Delhi to Bhopal: no published source, so treated as absolute block
+
+    # Same stations, longer way round: not this line
+    pts = load_train("12301").points
+    for p in pts:
+        p.km *= 1.2
+    assert not any(automatic_hops(pts))
+
+
+# ---------- trains ahead ----------
+
+class _Clear:
+    def prepare(self, train):
+        pass
+
+    def visibility(self, lat, lon, when):
+        return 10000.0
+
+
+def _seen(train, start, a, b, extra_min):
+    """The train left `a` on time and reached `b` extra_min late."""
+    at = {p.code: p for p in train.points}
+    iso = lambda m: (start + timedelta(minutes=m)).isoformat(timespec="minutes")
+    return [{"code": a, "arr": None, "dep": iso(at[a].sched_dep), "observed": True},
+            {"code": b, "arr": iso(at[b].sched_arr + extra_min), "dep": None, "observed": True}]
+
+
+def _ahead_case(extra_min, ours="12302", other="12310", hours_later=2.0, a="NDLS", b="CNB"):
+    """Our train leaves `a` some hours after `other` did; returns our delay at `b`."""
+    from fogeta.ahead import TrainsAhead, stretches
+    from fogeta.engine import predict, service_start
+    from fogeta.timetable import load_train
+    mine, theirs = load_train(ours), load_train(other)
+    start = service_start(mine, "2026-12-19")
+    i = {p.code: p for p in mine.points}
+    j = {p.code: p for p in theirs.points}
+    leave = start + timedelta(minutes=i["NDLS"].sched_dep)
+    other_start = leave - timedelta(hours=hours_later, minutes=j["NDLS"].sched_dep)
+    found = stretches(theirs, _seen(theirs, other_start, a, b, extra_min))
+    ahead = TrainsAhead(mine, found, leave + timedelta(days=1))
+    run = predict(mine, start, _Clear(), ahead=ahead).runs["likely"]
+    return next(s for s in run.stops if s.code == "CNB").delay_min, ahead
+
+
+def test_slow_train_ahead_delays_ours():
+    delay, ahead = _ahead_case(90)
+    assert 15 < delay < 60 and ahead.to_json()[0]["lost_min"] == 90  # one train: counts for less than half
+    assert _ahead_case(0)[0] == pytest.approx(0, abs=1)
+
+
+def test_trains_ahead_are_ignored_when_they_say_nothing():
+    assert _ahead_case(90, hours_later=9)[0] == pytest.approx(0, abs=1)  # too long ago
+    from fogeta.ahead import TrainsAhead, stretches
+    from fogeta.timetable import load_train
+    t = load_train("12301")  # towards Delhi: the other direction
+    start = datetime(2026, 12, 19, 16, 50)
+    found = stretches(t, _seen(t, start, "CNB", "NDLS", 90))
+    assert len(found) == 1 and not TrainsAhead(load_train("12302"), found, start + timedelta(days=3)).items
+    assert not TrainsAhead(load_train("12309"), found, start).items  # hasn't happened yet
+    guessed = [{**s, "observed": False} for s in _seen(t, start, "CNB", "NDLS", 90)]
+    assert stretches(t, guessed) == []
+
+
+def test_record_actuals_fills_only_observed_arrivals(tmp_path, monkeypatch):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import record_actuals as ra
+    monkeypatch.setattr(ra, "RAW", tmp_path)
+
+    class Client:
+        calls = 0
+
+        def _request(self, path, params):
+            Client.calls += 1
+            seen = "observed" if "12301" in path else "predicted"
+            return {"data": {"status": "completed", "route": [
+                {"stationCode": "NDLS", "provenance": seen, "actualArrival": "2026-12-19T10:13:53+05:30"}]}}
+    row = lambda n, **k: {"train": n, "origin_date": "2026-12-18", "destination": "NDLS", "recorded_at": "2026-12-19T00:45",
+                          "scheduled_arrival": "2026-12-19T10:05", "actual_arrival": "", **k}
+    rows = [row("12301"), row("12301"), row("12309"), row("12313", actual_arrival="2026-12-19T09:00"),
+            row("12393", scheduled_arrival="2026-12-20T09:00")]
+    assert ra.fill(rows, Client(), 5, datetime(2026, 12, 19, 14, 0)) == 2 == Client.calls
+    assert [r["actual_arrival"] for r in rows] == ["2026-12-19T10:13"] * 2 + ["", "2026-12-19T09:00", ""]
+    assert ra.scored(rows) == [rows[1]]  # the last forecast, on today's timetable
+    old = row("12301", scheduled_arrival="2026-12-19T09:55", actual_arrival="2026-12-19T10:13")
+    assert ra.scored([old]) == []
+
+
+def test_live_forecast_uses_saved_records_of_trains_ahead(fake_rr, table, fake_weather, monkeypatch):
+    from fogeta.timetable import load_train
+    mine, other = load_train("12302"), load_train("12310")
+    now = datetime.now(IST).replace(tzinfo=None, second=0, microsecond=0)
+    # Pretend both left New Delhi a few hours ago, whatever the real time is.
+    starts = {"12302": now - timedelta(hours=5), "12310": now - timedelta(hours=7)}
+    monkeypatch.setattr(service, "service_start", lambda t, day, dep=None: starts.get(t.number, now + timedelta(days=9)))
+    monkeypatch.setattr(type(other), "runs_on", lambda self, d: True)
+    at = {p.code: p for p in mine.points}
+    late = (now - starts["12302"]).total_seconds() / 60 - at["ETW"].sched_dep
+    position = {"status": "running", "station": "ETW", "delay_min": late, "seen": []}
+    i = {p.code: p for p in other.points}
+    iso = lambda m: (starts["12310"] + timedelta(minutes=m)).isoformat(timespec="minutes")
+    seen = [{"code": "ETW", "arr": None, "dep": iso(i["ETW"].sched_dep), "observed": True},
+            {"code": "CNB", "arr": iso(i["CNB"].sched_arr + 60), "dep": None, "observed": True}]
+    for back in range(3):
+        day = (now - timedelta(days=back)).date().isoformat()
+        fake_rr.store.put(f"live:12310:{day}", {"status": "completed", "seen": seen if back == 0 else []})
+    fake_rr.calls.clear()
+    ahead = service.trains_ahead(mine, position)
+    assert [s.to_code for _, _, s in ahead.items] == ["CNB"] and ahead.items[0][2].slowed
+    assert not any("/live" in c for c in fake_rr.calls)  # saved records only: no requests spent
+
+
+def test_journey_hides_connections_slower_than_going_direct(fake_rr, table, fake_weather):
+    code, body = get(http.journey_handler, **{"from": "NDLS", "to": "CNB", "date": TODAY})
+    assert code == 200, body
+    assert any(o["number"] == "22436" for o in body["others"])
+    assert body["connections"] == [] and body["connections_hidden"] == 1
+
+
+def _option(minutes, transfers=1):
+    arrive = f"2026-12-2{1 + minutes // 1440}T{minutes % 1440 // 60:02d}:{minutes % 60:02d}"
+    legs = [{"number": "99999", "name": "x", "from": {"code": "A", "time": f"2026-12-20T0{i}:00"},
+             "to": {"code": "B", "time": arrive}} for i in range(transfers + 1)]
+    return {"legs": legs, "minutes": minutes, "transfers": [{"code": "B", "wait_min": 60}] * transfers}
+
+
+def test_a_connection_must_save_real_time():
+    fast, close = _option(600), _option(1150)
+    kept, hidden = service._worth_changing(None, [fast, close], direct_min=1200)
+    assert kept == [fast] and hidden == 1  # 10 h vs 20 h direct: worth it; 19 h 10 min: not
+    kept, _ = service._worth_changing(None, [_option(2000)], direct_min=None)
+    assert len(kept) == 1  # no direct train at all: show it
+    two = _option(500, transfers=2)
+    kept, _ = service._worth_changing(None, [fast, two], direct_min=None)
+    assert kept == [fast]  # a second change only to save 1 h 40 min: no
+    kept, _ = service._worth_changing(None, [_option(1000), _option(1250), _option(1400)], direct_min=None)
+    assert [o["minutes"] for o in kept] == [1000, 1250]  # 6 h 40 min slower than the best: left out
+
+
+def test_fog_can_break_a_connection(table, fake_weather):
+    # 12301 runs into dense fog overnight (fake weather), so a 20-minute change at Kanpur is at risk.
+    t = service._train("12301")
+    start = datetime.fromisoformat(f"{TODAY}T{t.origin_dep_hhmm}")
+    at = lambda code, key: (start + timedelta(minutes=getattr(t.points[t.index_of(code)], key))).isoformat(timespec="minutes")
+    option = {"legs": [
+        {"number": "12301", "name": "Rajdhani", "from": {"code": "HWH", "time": at("HWH", "sched_dep")},
+         "to": {"code": "CNB", "time": at("CNB", "sched_arr")}},
+        {"number": "99999", "name": "Onward", "from": {"code": "CNB", "time": None}, "to": {"code": "LKO", "time": None}},
+    ], "transfers": [{"code": "CNB", "wait_min": 20}], "minutes": 900}
+    service._fog_check(service.corrected(fc.OpenMeteoProvider()), option)
+    assert option["legs"][0]["fog"]["to"]["delay_min"]["likely"] > 0
+    assert option["transfers"][0]["fog"]["status"] in ("missed", "tight")
+    assert option["legs"][1]["fog"] is None  # no timetable for it: no guess
+
+
+def test_journey_still_lists_trains_when_the_weather_is_down(fake_rr, table, monkeypatch):
+    def refuse(url, timeout=0):
+        raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+    monkeypatch.setattr(fc.urllib.request, "urlopen", refuse)
+    code, body = get(http.journey_handler, **{"from": "NDLS", "to": "CNB", "date": TODAY})
+    assert code == 200, body
+    assert body["trains"] == [] and any(o["number"] == "22436" for o in body["others"])
+    assert "timetable times" in body["others_note"]
+
+
+def _dep(number, code, origin=TODAY):
+    t = service._train(number)
+    start = datetime.fromisoformat(f"{origin}T{t.origin_dep_hhmm}")
+    return (start + timedelta(minutes=t.points[t.index_of(code)].sched_dep)).isoformat(timespec="minutes")
+
+
+def _runs(number):
+    """A recent origin date this bundled train runs on."""
+    t = service._train(number)
+    for back in range(0, 3):
+        d = (datetime.fromisoformat(TODAY) - timedelta(days=back)).date()
+        if t.runs_on(d):
+            return d.isoformat()
+
+
+def test_trip_says_whether_you_make_the_change(table, fake_weather):
+    # Prayagraj to Kanpur on the Howrah Rajdhani, then Kanpur to New Delhi on 12313, 35 min later
+    # by the timetable, with dense fog overnight (fake weather).
+    o1 = _runs("12301")
+    first = f"12301.PRYJ.CNB.{_dep('12301', 'PRYJ', o1)}"
+    t2 = service._train("12313")
+    arr = datetime.fromisoformat(_dep("12301", "CNB", o1))
+    o2 = (arr + timedelta(minutes=35) - timedelta(minutes=t2.points[t2.index_of("CNB")].sched_dep)).date().isoformat()
+    second = f"12313.CNB.NDLS.{_dep('12313', 'CNB', o2)}"
+    code, body = get(http.trip_handler, legs=f"{first}~{second}")
+    assert code == 200, body
+    [c] = body["changes"]
+    assert c["at"]["code"] == "CNB" and 0 <= c["chance"] <= 1
+    assert c["status"] == ("safe" if c["chance"] >= 0.9 else "tight" if c["chance"] >= 0.5 else "miss")
+    assert [l["number"] for l in body["legs"]] == ["12301", "12313"]
+
+
+def test_trip_legs_must_join_up(table, fake_weather):
+    code, body = get(http.trip_handler, legs=f"12301.PRYJ.CNB.{TODAY}T02:40~12313.PRYJ.NDLS.{TODAY}T05:30")
+    assert code == 400 and "ends at CNB" in body["error"]
+
+
+def test_chance_of_making_a_change():
+    at = lambda h, m: f"2026-12-20T{h:02d}:{m:02d}"
+    on_time = {"earliest": at(4, 45), "likely": at(4, 45), "latest": at(4, 45)}
+    leaves = {"earliest": at(5, 20), "likely": at(5, 20), "latest": at(5, 20)}
+    assert service._chance(on_time, leaves) == 1.0  # 35 min to spare, no fog
+    foggy = {"earliest": at(4, 50), "likely": at(5, 30), "latest": at(6, 40)}
+    assert service._chance(foggy, leaves) < 0.1  # likely arrives after it's gone
+    some = {"earliest": at(4, 45), "likely": at(4, 55), "latest": at(5, 30)}
+    assert 0.3 < service._chance(some, leaves) < 0.95
+
+
+def test_next_trains_you_could_still_catch(fake_rr):
+    after = datetime(2026, 12, 20, 5, 0)
+    found = service._next_trains("NDLS", "CNB", after, after + timedelta(hours=2), skip="12313")
+    assert [f["number"] for f in found] == ["22436"]  # leaves 06:00, after 05:00 + 15 min
+    assert not found[0]["safe"]  # but before the worst case (07:00) + 15 min
+    assert found[0]["leg"] == "22436.NDLS.CNB.2026-12-20T06:00"
+
+
+# ---------- connection alerts ----------
+
+from fogeta import alerts  # noqa: E402
+from api import watch as watch_mod  # noqa: E402
+
+
+def test_change_time_depends_on_station_and_pace():
+    assert alerts.change_time("KSJ") == (8, 15, 30)
+    assert alerts.change_time("CNB") == (10, 20, 40)  # a big junction takes longer
+    assert alerts.change_time("CNB", "luggage")[1] > alerts.change_time("CNB", "quick")[1]
+
+
+def test_silent_train_could_be_later():
+    stop = {"scheduled": "2026-12-20T04:00", "earliest": "2026-12-20T04:10", "likely": "2026-12-20T04:20",
+            "latest": "2026-12-20T04:40", "delay_min": {"low": 10, "likely": 20, "high": 40}}
+    now = datetime(2026, 12, 20, 3, 0)
+    assert alerts.confidence(alerts.silence("2026-12-20T02:55", now)) == "observed"
+    assert alerts.widen(stop, 5) is stop  # fresh: nothing changes
+    silent = alerts.silence("2026-12-20T02:15", now)
+    assert silent == 45 and alerts.confidence(silent) == "patchy"
+    w = alerts.widen(stop, silent)
+    assert w["earliest"] == stop["earliest"]  # it can't have gained time
+    assert w["latest"] == "2026-12-20T05:10" and w["likely"] == "2026-12-20T04:30"
+    assert w["delay_min"]["high"] == 70
+    assert alerts.confidence(None) == "forecast"
+
+
+def test_alert_only_on_trustworthy_readings():
+    # Patchy data, far from the change: one bad reading isn't enough...
+    s, a = alerts.decide(None, 0.5, "patchy", 180)
+    assert a is None and s["level"] == "ok" and s["pending"] == "at_risk"
+    # ...a second one confirms it.
+    s, a = alerts.decide(s, 0.55, "patchy", 170)
+    assert a == "at_risk"
+    # Same level again: no repeat.
+    s, a = alerts.decide(s, 0.6, "observed", 160)
+    assert a is None
+    # Wobbling just above the threshold doesn't send "back on track"...
+    s, a = alerts.decide(s, 0.75, "observed", 150)
+    assert a is None and s["level"] == "at_risk"
+    # ...a clear recovery does, once.
+    s, a = alerts.decide(s, 0.9, "observed", 140)
+    assert a == "recovered"
+    s, a = alerts.decide(s, 0.95, "observed", 130)
+    assert a is None
+
+
+def test_alert_at_once_when_sure_or_short_of_time():
+    assert alerts.decide(None, 0.5, "observed", 120)[1] == "at_risk"  # fresh GPS position, near the change
+    assert alerts.decide(None, 0.5, "observed", 400)[1] is None       # ...but far out it waits for a second reading
+    assert alerts.decide(None, 0.5, "forecast", 40)[1] == "at_risk"   # no time to wait
+    assert alerts.decide(None, 0.05, "patchy", 300)[1] == "likely_miss"  # hopeless either way
+    s, a = alerts.decide(None, 0.5, "observed", 150)
+    assert alerts.decide(s, 0.2, "observed", 140)[1] == "likely_miss"  # it got worse
+
+
+def _trip_legs():
+    o1 = _runs("12301")
+    first = f"12301.PRYJ.CNB.{_dep('12301', 'PRYJ', o1)}"
+    t2 = service._train("12313")
+    arr = datetime.fromisoformat(_dep("12301", "CNB", o1))
+    o2 = (arr + timedelta(minutes=35) - timedelta(minutes=t2.points[t2.index_of("CNB")].sched_dep)).date().isoformat()
+    return f"{first}~12313.CNB.NDLS.{_dep('12313', 'CNB', o2)}"
+
+
+class RecordingNotifier(watch_mod.LogNotifier):
+    def __init__(self):
+        self.sent = []
+
+    def send(self, w, alert):
+        self.sent.append(alert)
+
+
+def test_watch_alerts_once_and_keeps_readings(table, fake_weather, tmp_path):
+    store, note = watch_mod.LocalWatchStore(tmp_path), RecordingNotifier()
+    provider = service.corrected(fc.OpenMeteoProvider())
+    legs = _trip_legs()
+    w = watch_mod.create_watch(provider, store, note, legs, "luggage")
+    assert store.get(w["id"])["trip"]["changes"][0]["change_min"] == [14, 30, 55]  # CNB, with luggage
+    assert len(w["readings"]) == 1 and [x["id"] for x in store.active()] == [w["id"]]
+    first = len(note.sent)
+    # Not due yet: nothing rechecked.
+    assert watch_mod.check_watch(provider, store, note, w)["last_check"] == w["last_check"]
+    w = watch_mod.check_watch(provider, store, note, w, force=True)
+    assert len(w["readings"]) == 2
+    kinds = [a["kind"] for a in note.sent]
+    assert len(kinds) == len(set(kinds))  # never the same alert twice
+    assert len(note.sent) >= first and len(w["alerts"]) == len(note.sent)
+    watch_mod.stop_watch(store, note, w["id"])
+    assert store.get(w["id"]) is None
+
+
+def test_alert_message_names_the_next_train():
+    t = {"legs": [{"number": "12301", "name": "Rajdhani"}, {"number": "12313", "name": "Sealdah Rajdhani"}],
+         "changes": [{"at": {"code": "CNB", "name": "Kanpur Central"}, "chance": 0.2, "confidence": "patchy", "silent_min": 40,
+                      "change_min": [10, 20, 40], "likely_min": 10,
+                      "arrive": {"likely": "2026-12-20T05:10", "delay_min": {"likely": 75}},
+                      "depart": {"likely": "2026-12-20T05:20"},
+                      "alternatives": [{"number": "12419", "name": "Gomti Exp", "safe": True,
+                                        "from": {"scheduled": "2026-12-20T07:05"},
+                                        "to": {"name": "New Delhi", "scheduled": "2026-12-20T12:10"}}]}]}
+    m = watch_mod._message(t, 0, "likely_miss")
+    assert m["title"] == "You'll probably miss 12313 at Kanpur Central"
+    assert "1 h 15 min late" in m["body"] and "40 min ago" in m["body"] and "12419 Gomti Exp at 07:05" in m["body"]
+
+
+def test_watch_api_on_aws(table, fake_weather, monkeypatch):
+    sns = boto3.client("sns")
+    monkeypatch.setenv("ALERTS_TOPIC", sns.create_topic(Name="alerts")["TopicArn"])
+    event = {"requestContext": {"http": {"method": "POST"}},
+             "body": json.dumps({"legs": _trip_legs(), "email": "traveller@example.com"})}
+    r = http.watch_handler(event, None)
+    assert r["statusCode"] == 201, r["body"]
+    w = json.loads(r["body"])
+    assert w["email"] and "subscription" not in w
+    subs = sns.list_subscriptions()["Subscriptions"]
+    assert len(subs) == 1 and subs[0]["Endpoint"] == "traveller@example.com"
+    code, body = get(http.watch_handler, id=w["id"])
+    assert code == 200 and body["id"] == w["id"]
+    assert http.watch_tick({}, None)["checked"] == 0  # just checked
+    r = http.watch_handler({"requestContext": {"http": {"method": "DELETE"}}, "queryStringParameters": {"id": w["id"]}}, None)
+    assert r["statusCode"] == 200
+    assert get(http.watch_handler, id=w["id"])[0] == 404

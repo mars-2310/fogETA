@@ -12,6 +12,10 @@ Parameters:
     NoEcho: true
     Default: ""
     Description: RailRadar API key (railradar.in). Empty means only the bundled trains are covered.
+  AppUrl:
+    Type: String
+    Default: ""
+    Description: Where the web app is hosted (for links in alert emails), e.g. https://main.xxxx.amplifyapp.com
   BedrockRegion:
     Type: String
     Default: ""
@@ -51,8 +55,61 @@ Resources:
     Properties:
       CorsConfiguration:
         AllowOrigins: ["*"]
-        AllowMethods: [GET]
+        AllowMethods: [GET, POST, DELETE]
         AllowHeaders: [content-type]
+
+  # Connection alerts by email. Each subscription filters on its own watch_id.
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: FogETA
+
+  WatchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: api.http.watch_handler
+      Environment:
+        Variables:
+          ALERTS_TOPIC: !Ref AlertsTopic
+          APP_URL: !Ref AppUrl
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ForecastTable
+        - Statement:
+            - Effect: Allow
+              Action: [sns:Subscribe, sns:Unsubscribe]
+              Resource: "*"
+      Events:
+        WatchGet:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Path: /watch, Method: GET}
+        WatchPost:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Path: /watch, Method: POST}
+        WatchDelete:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Path: /watch, Method: DELETE}
+
+  # Every 10 minutes: re-forecast each watched trip from live positions and weather, alert on risk.
+  WatchTickFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: api.http.watch_tick
+      Timeout: 300
+      Environment:
+        Variables:
+          ALERTS_TOPIC: !Ref AlertsTopic
+          APP_URL: !Ref AppUrl
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ForecastTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertsTopic.TopicName
+      Events:
+        Every10Min:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(10 minutes)
 
   TrainsFunction:
     Type: AWS::Serverless::Function
@@ -103,6 +160,21 @@ Resources:
           Properties:
             ApiId: !Ref Api
             Path: /journey
+            Method: GET
+
+  TripFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: api.http.trip_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ForecastTable
+      Events:
+        Trip:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /trip
             Method: GET
 
   PredictFunction:
@@ -181,5 +253,7 @@ Outputs:
   AgentUrl:
     Description: POST questions here
     Value: !GetAtt AgentFunctionUrl.FunctionUrl
+  AlertsTopicArn:
+    Value: !Ref AlertsTopic
   ForecastTableName:
     Value: !Ref ForecastTable

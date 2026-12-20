@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -52,7 +53,34 @@ class OpenMeteoProvider:
         for i in range(0, len(cells), 50):
             self._fetch(cells[i:i + 50])
 
+    DISK_FRESH_S = 3600  # with cache_dir: reuse a cell's forecast from disk for an hour
+
     def _fetch(self, cells):
+        """Fetch cells, going to disk first when cache_dir is set (survives restarts, and keeps
+        clear of Open-Meteo's rate limit while developing)."""
+        if self.cache_dir is None:
+            return self._download(cells)
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        path = lambda c: self.cache_dir / f"{c[0]:.2f},{c[1]:.2f}.json"
+        now = time.time()
+        missing = []
+        for c in cells:
+            p = path(c)
+            if p.exists() and now - p.stat().st_mtime < self.DISK_FRESH_S:
+                try:
+                    d = json.loads(p.read_text())
+                    self.series[c] = (datetime.fromisoformat(d["t0"]), d["vals"])
+                    continue
+                except (ValueError, KeyError):
+                    pass
+            missing.append(c)
+        if missing:
+            self._download(missing)
+            for c in missing:
+                t0, vals = self.series[c]
+                path(c).write_text(json.dumps({"t0": t0.isoformat(), "vals": vals}))
+
+    def _download(self, cells):
         q = urlencode({
             "latitude": ",".join(str(c[0]) for c in cells),
             "longitude": ",".join(str(c[1]) for c in cells),

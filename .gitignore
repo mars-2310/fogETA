@@ -8,3 +8,6 @@ dist/
 *.tsbuildinfo
 .env
 .cache/
+
+# forecast log with actual arrivals from RailRadar: kept locally, not redistributed
+validation/log.csv

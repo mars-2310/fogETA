@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, type Journey as JourneyData, type JourneyTrain } from "../api";
+import { api, type Connection, type Journey as JourneyData, type JourneyTrain, type Transfer } from "../api";
 import { Delay, ErrorNote, Loading, Page, ScenarioNote } from "../components/ui";
 import { dayKey, dayLabel, duration, hhmm, istDate, isLate, parseIST, relativeDay } from "../time";
 
@@ -65,10 +65,12 @@ export default function Journey() {
 
   const worst = Math.max(0, ...rows.map((t) => t.to.delay_min.likely));
   const others = data?.others ?? [];
+  const connections = data?.connections ?? [];
   const title = data ? `${data.from.name} → ${data.to.name}` : `${from} → ${to}`;
   const plural = (n: number) => `${n} train${n === 1 ? "" : "s"}`;
   const count = !data ? "Comparing trains…"
     : !rows.length && data.others?.length ? `${plural(data.others.length)} ${relativeDay(date)}`
+    : !rows.length && connections.length ? `No direct train ${relativeDay(date)}, but ${connections.length} way${connections.length === 1 ? "" : "s"} with a change`
     : !rows.length ? `No direct trains ${relativeDay(date)}`
     : !upcoming.length ? `No more trains ${relativeDay(date)}`
     : !gone.length ? `${plural(upcoming.length)} ${relativeDay(date)}, with fog delays`
@@ -99,7 +101,7 @@ export default function Journey() {
         {!error && !data && <Loading>Checking the fog along every route…</Loading>}
         {data && <ScenarioNote source={data.source} />}
 
-        {data && !rows.length && !others.length && (
+        {data && !rows.length && !others.length && !connections.length && (
           <div className="empty-box">
             <p>No covered train runs from {data.from.name} to {data.to.name} {relativeDay(date)}.</p>
             <button type="button" className="btn" onClick={() => navigate(`/journey?from=${to}&to=${from}&date=${date}`)}>
@@ -185,6 +187,21 @@ export default function Journey() {
           </button>
         )}
 
+        {!!connections.length && (
+          <section className="others" aria-labelledby="conn-h">
+            <h2 id="conn-h" className="section-h">{rows.length || others.length ? "Faster with a change" : "With a change"}</h2>
+            <p className="others-sub">
+              {rows.length || others.length
+                ? "Shown because changing trains saves 2 hours or more over the fastest direct train."
+                : "No train goes all the way, so these are the quickest ways with one or two changes."}
+              {!!data?.connections_hidden && ` ${data.connections_hidden} slower option${data.connections_hidden === 1 ? "" : "s"} left out.`}
+            </p>
+            <ol className="conn-list">
+              {connections.map((c, i) => <ConnectionCard key={i} c={c} i={i} />)}
+            </ol>
+          </section>
+        )}
+
         {!!others.length && (
           <section className="others" aria-labelledby="others-h">
             <h2 id="others-h" className="section-h">More trains on this route</h2>
@@ -194,7 +211,7 @@ export default function Journey() {
                 const left = ms(o.from.scheduled) < now;
                 return (
                   <li key={o.number} className={left ? "gone" : ""} style={{ ["--i" as string]: String(Math.min(i, 14)) }}>
-                    <Link to={`/train/${o.number}?date=${o.date}&from=${from}&to=${to}`} className="hit">
+                    <Link to={`/train/${o.number}?${o.date ? `date=${o.date}&` : ""}from=${from}&to=${to}`} className="hit">
                       <span className="plate small">{o.number}</span>
                       <span className="hit-name">{o.name}{left && <small> · already left</small>}</span>
                       <span className="hit-route">
@@ -213,5 +230,66 @@ export default function Journey() {
         {data?.others_note && <p className="others-sub">{data.others_note}</p>}
       </div>
     </Page>
+  );
+}
+
+const changes = (n: number) => (n === 1 ? "1 change" : `${n} changes`);
+
+/** What fog (or, without a forecast, the usual delays) means for making the next train. */
+function TransferNote({ x }: { x: Transfer }) {
+  if (x.fog) {
+    const { status, incoming_late_min: late, incoming_worst_min: worst } = x.fog;
+    if (status === "missed") return <span className="conn-risk bad">Fog will probably make you miss it: about {duration(late)} late</span>;
+    if (status === "tight") return <span className="conn-risk warn">Tight if the fog is bad: could arrive {duration(worst)} late</span>;
+    return <span className="conn-risk ok">Enough time, even with fog</span>;
+  }
+  if (x.risk === "tight" || x.risk === "risky") return <span className="conn-risk warn">Often tight{x.probability != null ? ` (made ${x.probability}% of the time)` : ""}</span>;
+  if (x.risk) return <span className="conn-risk ok">Usually fine{x.probability != null ? ` (made ${x.probability}% of the time)` : ""}</span>;
+  return null;
+}
+
+function ConnectionCard({ c, i }: { c: Connection; i: number }) {
+  const first = c.legs[0], last = c.legs[c.legs.length - 1];
+  const leaves = first.fog?.from.likely ?? first.from.time;
+  const reaches = last.fog?.to.likely ?? last.to.time;
+  const worst = c.transfers.some((x) => x.fog?.status === "missed") ? "bad" : c.transfers.some((x) => x.fog?.status === "tight") ? "warn" : "";
+  return (
+    <li className={`conn-card ${worst}`} style={{ ["--i" as string]: String(Math.min(i, 10)) }}>
+      <div className="conn-head">
+        <span className="conn-times">
+          {leaves ? hhmm(leaves) : "?"} <span aria-hidden="true">→</span> {reaches ? hhmm(reaches) : "?"}
+          {leaves && reaches && dayKey(reaches) !== dayKey(leaves) && <small> {dayLabel(reaches)}</small>}
+        </span>
+        <span className="conn-meta">{duration(c.minutes)} · {changes(c.transfers.length)}</span>
+      </div>
+      <ol className="conn-legs">
+        {c.legs.map((l, k) => {
+          const x = c.transfers[k];
+          const late = l.fog?.to.delay_min.likely ?? 0;
+          return (
+            <li key={k}>
+              <Link className="conn-leg" to={`/train/${l.number}?${l.date ? `date=${l.date}&` : ""}from=${l.from.code}&to=${l.to.code}`}>
+                <span className="plate small">{l.number}</span>
+                <span className="conn-leg-name">{l.name}</span>
+                <span className="conn-leg-route">
+                  <b>{l.from.code}</b> {l.from.time ? hhmm(l.from.time) : ""} → <b>{l.to.code}</b> {l.to.time ? hhmm(l.to.time) : ""}
+                  {l.fog && isLate(late) && <em className="late"> · fog: {hhmm(l.fog.to.likely)}, {duration(late)} late</em>}
+                </span>
+              </Link>
+              {x && (
+                <div className="conn-change">
+                  <span className="conn-change-at">
+                    Change at {x.name ?? x.code}{x.walk_to && x.walk_to !== x.code && x.walk_to !== x.name ? `, then go to ${x.walk_to}` : ""}
+                    {x.wait_min != null && <> · {duration(x.wait_min)} to spare{x.overnight ? " (overnight)" : ""}</>}
+                  </span>
+                  <TransferNote x={x} />
+                  {x.backup && <span className="conn-backup">Missed it? Next: {x.backup.trainNumber} {x.backup.trainName} at {x.backup.departure}</span>}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </li>
   );
 }

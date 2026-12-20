@@ -15,8 +15,8 @@ prediction while it's running, the way a maps app recalculates your arrival time
    the visibility airports along the route are actually reporting (METARs, every 30-60 min) and
    correct it nearby: fully close to an airport, fading out by ~150 km, carried through the night
    and dropped by late morning when fog lifts.
-3. **How much the fog slows it.** In fog, speed is capped by visibility band. Railway rules allow
-   at most 75 km/h in fog with fog devices; in dense fog trains run much slower.
+3. **How much the fog slows it.** In fog, speed is capped by the railway's own fog rules, which
+   depend on the signalling: 75 km/h at most, and 30 km/h after a double yellow on automatic sections.
 4. **Knock-on effects.** A train that falls behind reaches the next stretch later, which may mean
    thicker fog, or fog that has already lifted. In clear weather a late train makes up some time.
 5. **A range, not one number.** Optimistic, likely and pessimistic parameter sets give a band
@@ -106,9 +106,46 @@ Shatabdi), 12393/12394 (Sampoorna Kranti), 12397/12398 (Mahabodhi), 12555/12556 
 
 **Every train in India is searchable** when a RailRadar key is set: the search covers all ~13,400
 active trains, and the first time anyone opens a train its timetable is fetched (1 request) and
-saved for 30 days, so everyone after gets it free. Journey search lists every direct train on the
-route (1 request per search, saved for a day): full fog forecasts for saved trains, timetable times
-for the rest. Fetched data stays in `.cache/railradar/store/` locally or DynamoDB on AWS, never in
+saved for 30 days, so everyone after gets it free. Journey search uses RailRadar's route planner
+(1 request per search, saved for a day): every direct train on the route (full fog forecasts for
+saved trains, timetable times for the rest), plus **connecting journeys with one or two changes**.
+Changing trains is a hassle, so a connection is shown only when it saves real time: at least 2 hours
+(or 20%) over the fastest way with fewer changes, or when no train goes all the way. Options much
+slower than the quickest one are left out, and at most 5 are shown. At each change FogETA checks
+whether fog on the incoming train could make you miss the next one (for trains whose timetable it
+has), and shows the planner's backup train in case you do. If the weather service is down, journey
+search still lists the trains, with timetable times.
+
+**Will I make my connection?** (`/trip`) Add the stations where you change trains, like adding
+stops in a map app, and pick a train for each stretch (only trains you can still catch after the
+one before are offered). FogETA forecasts every train, from its live position when it's running,
+and at each change gives the chance of making the next train: it samples the fog forecast's range
+for your train's arrival and the next train's departure (both can be late in the same fog), and
+a range of times to change platforms (see Connection alerts). Below 90% it lists the next direct trains from that
+station you could still catch, marked "even if very late" when they leave after your train's
+worst case, each with a button to switch to it. Only fog delays are counted. Start it from
+"Add stop" on the journey search, from "Taking more than one train?" in the train search, or
+"Catching another train?" on any train's page (which starts the trip with that train).
+
+**Connection alerts.** "Watch this trip" keeps checking it while you travel: every 10 minutes
+(EventBridge on AWS, a background thread locally), FogETA forecasts the trip again from the latest
+live positions and weather, saves the reading (DynamoDB), and sends an alert when a connection is
+at risk (below 70%), when you'll probably miss it (below 30%), and once more if it's clearly back
+on track (above 80%). Each alert names the next train you could take. Alerts go to the open page as
+browser notifications and, on AWS, by email through SNS. The hard part is deciding *when* to warn
+you, because live updates are patchy and the time to change platforms varies
+(`backend/fogeta/alerts.py`):
+
+| Problem | What FogETA does |
+|---|---|
+| The train's last GPS position is old | A silent train has most likely been standing (fog, signals), so it can only have lost time. For each minute of silence past 15, the late end of the arrival range moves a minute later (the likely time a third of that). The page says how old the position is. |
+| Changing platforms takes 5 to 55 minutes | A range (quickest, usual, slowest) instead of one number: 8/15/30 min normally, 5/10/20 with a light bag, 12/25/45 with luggage or children, plus 2/5/10 at big junctions (New Delhi, Kanpur, Howrah…). The chance is sampled over that range. |
+| One bad reading on old data | Escalating needs two readings in a row, unless the position is fresh and you're within 3 hours of the change, there's under an hour left, or the chance is under 10%. |
+| A chance that wobbles around a threshold | Each level is sent once. "Back on track" needs the chance above 80%, not just above 70%, so you don't get a stream of messages. |
+
+The watch stops an hour after your last train's latest arrival and is deleted 3 days later.
+Email subscriptions use one SNS topic, with a filter policy per watch, and SNS asks you to confirm
+the address first. Fetched data stays in `.cache/railradar/store/` locally or DynamoDB on AWS, never in
 the repo (RailRadar's terms allow display, not bulk redistribution). Without a key, only the 20
 trains below are covered. On AWS, pass the key at deploy time:
 `sam deploy --parameter-overrides RailRadarApiKey=rg_...` (stored as a NoEcho parameter).
@@ -121,7 +158,10 @@ Stops already passed stay on the page, with the times the train really passed th
 
 **The train scene follows the real moment.** The animated hero on a train's page is drawn for where
 the train is now (or at departure, or on arrival): the sky, sun, moon and stars come from the real sun
-position at that place and time, and the fog thickness from the visibility forecast there.
+position at that place and time, and the fog thickness from the visibility forecast there. The train
+itself is drawn in its own livery (Vande Bharat, Amrit Bharat, Rajdhani, Shatabdi, Duronto, Tejas,
+Garib Rath, Humsafar, or a red LHB rake), lettered like the real thing: भारतीय रेल / INDIAN RAILWAYS
+and the train number on the engine, destination boards and coach codes on the coaches.
 
 The 20 bundled timetables come from the [RailRadar API](https://railradar.in/docs) (free plan: 500 requests a
 month; one request per train). Put your key in `.env` (git-ignored) as `RAILRADAR_API_KEY=rg_...`, then:
@@ -134,21 +174,37 @@ python scripts/fetch_timetables.py 12XXX 12YYY  # add trains: create backend/dat
 
 Timetables change a few times a year, so refresh before a demo rather than on every request.
 
-## Assumptions to calibrate
+## Fog rules and assumptions
 
-All of these live in `FogParams` in `backend/fogeta/engine.py`:
+All of these live in `FogParams` in `backend/fogeta/engine.py`.
+
+**From the rules** ([Northern Railway G&SR](https://gsrnr.netlify.app), SR 3.61/4, and Delhi Division
+Safety Circular 08/2024):
+
+| Situation in fog | Limit |
+|---|---|
+| Absolute block signalling | 75 km/h |
+| Automatic block, after a green signal | 75 km/h |
+| Automatic block, after a double yellow | 30 km/h |
+| No working fog safe device | 60 km/h (automatic or double-distant), below 50 km/h elsewhere |
+| Station's fog procedure starts | test object 180 m away can't be seen |
+
+The pessimistic forecast assumes no working fog safe device. Automatic sections are listed in
+`backend/fogeta/signalling.py` (Ghaziabad to Pt. DDU, and Kanpur to Lucknow); everywhere else is
+treated as absolute block. These are Northern Railway's rules, applied to the whole route.
+
+**Our assumptions, to calibrate** (the rules leave these to the loco pilot):
 
 | Parameter | Likely | Notes |
 |---|---|---|
-| Speed cap, visibility < 50 m | 25 km/h | very dense fog |
-| Speed cap, < 200 m | 45 km/h | dense fog |
-| Speed cap, < 500 m | 75 km/h | the railway's fog speed limit |
-| Speed cap, < 1000 m | 100 km/h | shallow fog |
+| Visibility that counts as fog | below 500 m | the rules say "in his judgement" |
+| Distance run on double yellow | 25% | automatic sections, below 180 m; 10% optimistic, 50% pessimistic |
+| Speed below 50 m | 25 km/h | very dense fog; 35 optimistic, 15 pessimistic |
 | Recovery when late, clear weather | 5% of running time | timetable slack |
 | Minimum dwell when late | 2 min | |
 
 **Validation plan:** each night this weekend, forecast 3 to 4 trains before departure, record their
-actual arrival delays from NTES, and compare. Adjust the speed caps to fit.
+actual arrival delays from NTES, and compare. Adjust the assumptions to fit, not the rule limits.
 
 **Known limits:** it models fog slowdowns only. A late incoming rake, congestion, crossings and
 breakdowns aren't modelled, so treat results as the fog share of the delay. Forecast visibility is
@@ -169,7 +225,24 @@ coarse (about 25 km grid) and fog is hard to forecast, which is why the output i
 python scripts/record_forecasts.py      # saves today's forecasts to validation/
 ```
 
-Next day, fill in each train's actual arrival (from NTES, by hand) in `validation/log.csv`.
+Record before the trains leave. Next day, fill in the actual arrivals and score the forecasts:
+
+```bash
+python scripts/record_actuals.py    # 1 RailRadar request per finished run, saved for reuse
+python scripts/backtest_ahead.py    # no requests: did looking at trains ahead help?
+```
+
+Only arrivals someone on board reported are used; look the others up on NTES by hand.
+
+**First night (18 Dec, 12 runs):** we forecast 0 minutes for every train, and the average error was
+50 minutes, the same as assuming every train runs on time. The five eastbound trains scored
+arrived 26 minutes to 3 h 38 min late, and several lost an hour or more between Delhi and Kanpur.
+We don't know why; our forecast showed no fog delay there.
+
+**Trains ahead** (`backend/fogeta/ahead.py`): when a train is running, its forecast also uses how fast
+other trains just ran the same track. On 18 Dec this made no difference (48.1 minutes average error
+with and without), mostly because RailRadar saw few trains leave New Delhi. So it uses only records
+the app already has and spends no extra requests (`AHEAD_NEW_REQUESTS` in `backend/api/service.py`).
 
 ## Deploy to AWS
 
@@ -182,6 +255,10 @@ What gets created (`template.yaml`, AWS SAM):
 | HTTP API + `StationsFunction` | `GET /stations?q=kan`: stations covered trains stop at |
 | HTTP API + `FogMapFunction` | `GET /fogmap?train=12301&start=2026-12-18T16:00&hours=20`: hourly corrected visibility on a grid around the route, for the map's fog heatmap |
 | HTTP API + `JourneyFunction` | `GET /journey?from=CNB&to=NDLS&date=2026-12-19`: every covered train on that route, fog-adjusted |
+| HTTP API + `TripFunction` | `GET /trip?legs=12301.PRYJ.CNB.2026-12-20T02:42~12313.CNB.NDLS.2026-12-20T05:20&pace=normal`: chance of making each change |
+| HTTP API + `WatchFunction` | `POST /watch {legs, pace, email?}`: watch a trip; `GET /watch?id=...[&check=1]`; `DELETE /watch?id=...` |
+| `WatchTickFunction` (EventBridge Scheduler, every 10 min) | rechecks every active watch and decides whether to alert |
+| `AlertsTopic` (SNS) | alert emails, one filtered subscription per watch |
 | `ForecastTable` (DynamoDB) | caches Open-Meteo forecasts per ~25 km grid cell; fresh for 1 h, expires after 6 h |
 | `AgentFunction` + function URL | `POST {"question": "..."}`: Strands agent on Amazon Bedrock with `find_trains` and `predict_delay` tools |
 
@@ -200,6 +277,7 @@ take longer than API Gateway's 30-second limit.
    use `sam build --use-container` (needs Docker).
 4. **Deploy:** `sam deploy --guided`. Stack name `fogeta`, region `ap-south-1`. When asked
    whether it's OK that `AgentFunction` has no authentication, answer `y`.
+   Pass `AppUrl=https://your-amplify-url` so alert emails link back to the trip.
 5. **Try it** with the URLs printed under Outputs:
 
 ```bash
@@ -227,6 +305,8 @@ They mock DynamoDB and the weather API, so they run offline.
 backend/fogeta/timetable.py   load a route as time-stamped points
 backend/fogeta/forecast.py    Open-Meteo provider + offline test fog night
 backend/fogeta/engine.py      simulation, scenarios, live updates
+backend/fogeta/signalling.py  which sections have automatic signalling
+backend/fogeta/ahead.py       what trains ahead met on the same track
 backend/fogeta/observed.py    live airport reports and the forecast correction
 backend/fogeta/railradar.py   every train in India on demand (RailRadar client, cached)
 backend/fogeta/cli.py         command line and JSON output
@@ -237,6 +317,8 @@ backend/api/agent.py          Strands agent and its tools
 backend/data/trains/          prepared routes
 template.yaml                 AWS SAM template
 scripts/prepare_trains.py     build route files from DataMeet
+scripts/record_actuals.py     fill in actual arrivals and score the forecasts
+scripts/backtest_ahead.py     replay finished runs with and without trains ahead
 scripts/record_forecasts.py   save forecasts for checking against actual delays
 tests/test_backend.py         offline tests
 frontend/src/pages/           Home (search), Journey (compare trains), Train (timeline)

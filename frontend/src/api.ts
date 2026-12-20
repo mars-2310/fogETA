@@ -114,7 +114,7 @@ export interface JourneyTrain {
 export interface JourneyOther {
   number: string;
   name: string;
-  date: string; // date it leaves its origin
+  date: string | null; // date it leaves its origin, when known
   from: StationRef & { scheduled: string };
   to: StationRef & { scheduled: string };
 }
@@ -126,7 +126,113 @@ export interface Journey {
   trains: JourneyTrain[];
   others?: JourneyOther[];
   others_note?: string | null;
+  /** Ways with one or two changes, only those that save real time over going direct. */
+  connections?: Connection[];
+  connections_hidden?: number;
   source?: "scenario" | "forecast";
+}
+
+export interface ConnectionLeg {
+  number: string;
+  name: string;
+  category?: string | null;
+  classes: string[];
+  date?: string | null; // when this train leaves its origin, if known
+  from: StationRef & { time: string | null };
+  to: StationRef & { time: string | null };
+  minutes: number | null;
+  /** FogETA's forecast for this leg, when we have the train's timetable. */
+  fog?: { from: StopTimes & { delay_min: DelayRange }; to: StopTimes & { delay_min: DelayRange } } | null;
+}
+
+export interface Transfer {
+  code: string;
+  name: string | null;
+  wait_min: number | null;
+  risk?: string | null; // "safe", "tight"... from the usual delays
+  probability?: number | null;
+  overnight: boolean;
+  walk_to?: string | null; // when the next train leaves from another station in the city
+  backup?: { trainNumber: string; trainName: string; departure: string; date: string } | null;
+  fog?: { incoming_late_min: number; incoming_worst_min: number; status: "ok" | "tight" | "missed" } | null;
+}
+
+/** A trip on several trains you chose, and whether you'll make each change. */
+export interface TripLeg {
+  number: string;
+  name: string;
+  date: string; // when the train leaves its origin
+  from: StationRef & StopTimes & { passed: boolean };
+  to: StationRef & StopTimes & { passed: boolean };
+  live?: LivePosition | null;
+}
+
+export interface NextTrain {
+  number: string;
+  name: string;
+  from: StationRef & { scheduled: string };
+  to: StationRef & { scheduled: string };
+  safe: boolean; // catchable even if your train arrives at its worst-case time
+  leg: string; // to swap it into the trip
+}
+
+export interface TripChange {
+  at: StationRef;
+  arrive: StopTimes;
+  depart: StopTimes;
+  planned_min: number; // time to change by the timetable
+  likely_min: number; // ...with the likely fog delays (negative: it's gone before you arrive)
+  worst_min: number; // ...if your train is as late as it could be and the next one on time
+  chance: number; // 0..1
+  status: "safe" | "tight" | "miss";
+  alternatives: NextTrain[];
+  change_min: [number, number, number]; // minutes to change platforms here: quickest, usual, slowest
+  /** observed: fresh GPS position; patchy: an old one; forecast: none yet; arrived: already there */
+  confidence: "observed" | "patchy" | "forecast" | "arrived";
+  silent_min: number | null; // minutes since the arriving train last reported its position
+  minutes_left: number; // until the next train likely leaves
+}
+
+export type Pace = "quick" | "normal" | "luggage";
+
+export interface Trip {
+  legs: TripLeg[];
+  changes: TripChange[];
+  change_min: number;
+  pace: Pace;
+  checked: string;
+}
+
+export interface TripAlert {
+  at: string;
+  change: number;
+  kind: "at_risk" | "likely_miss" | "recovered";
+  chance: number;
+  title: string;
+  body: string;
+  alternative: NextTrain | null;
+}
+
+/** A trip FogETA keeps rechecking, every 10 minutes, to warn you if a connection is at risk. */
+export interface Watch {
+  id: string;
+  legs: string;
+  pace: Pace;
+  created: string;
+  ends: string;
+  done: boolean;
+  last_check: string | null;
+  email: boolean;
+  readings: { at: string; chances: number[]; confidence: TripChange["confidence"][] }[];
+  alerts: TripAlert[];
+  trip: Trip | null;
+}
+
+export interface Connection {
+  legs: ConnectionLeg[];
+  transfers: Transfer[];
+  minutes: number;
+  km: number | null;
 }
 
 /** Any train in India, from the search. `saved`: its full timetable is already loaded. */
@@ -138,12 +244,12 @@ export interface TrainHit {
   saved: boolean;
 }
 
-async function get<T>(path: string, params: Record<string, string | number | undefined | null> = {}): Promise<T> {
+async function get<T>(path: string, params: Record<string, string | number | undefined | null> = {}, init?: RequestInit): Promise<T> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}${qs.size ? `?${qs}` : ""}`);
+    res = await fetch(`${API_BASE}${path}${qs.size ? `?${qs}` : ""}`, init);
   } catch {
     throw new Error("Couldn't reach the FogETA service. Check your connection and try again.");
   }
@@ -168,4 +274,10 @@ export const api = {
   predict: (p: { train: string; date?: string; at?: string; late?: string; live?: string }) => get<Prediction>("/predict", p),
   fogmap: (p: { train?: string; bbox?: string; start: string; hours: number }) => get<FogGrid>("/fogmap", p),
   journey: (p: { from: string; to: string; date?: string }) => get<Journey>("/journey", p),
+  trip: (legs: string, pace: Pace = "normal") => get<Trip>("/trip", { legs, pace }),
+  watch: (id: string, check = false) => get<Watch>("/watch", { id, check: check ? 1 : undefined }),
+  startWatch: (legs: string, pace: Pace, email?: string) => get<Watch>("/watch", {}, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ legs, pace, email: email || undefined }),
+  }),
+  stopWatch: (id: string) => get<{ stopped: boolean }>("/watch", { id }, { method: "DELETE" }),
 };

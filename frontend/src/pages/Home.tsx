@@ -101,6 +101,9 @@ function TrainSearch() {
           {searching && <span className="spinner" aria-hidden="true" />}
         </div>
       </div>
+      <p className="trip-link">
+        Taking more than one train? <Link to="/trip">Check whether you'll make your connection <span aria-hidden="true">→</span></Link>
+      </p>
       <p className="result-count" aria-live="polite">
         {!term ? `${trains.length} trains with forecasts ready. Search to find any of India's 13,000+ trains.`
           : `${ready.length + more.length}${hits.length >= 40 ? "+" : ""} trains match “${term}”`}
@@ -190,8 +193,15 @@ function JourneySearch() {
             <button key={d} type="button" aria-pressed={date === d} onClick={() => setDate(d)}>{l}</button>
           ))}
         </fieldset>
-        <button className="btn btn-glow" type="submit">Compare trains <span aria-hidden="true">→</span></button>
+        <div className="form-actions">
+          <button className="btn btn-glow" type="submit">Compare trains <span aria-hidden="true">→</span></button>
+          <button type="button" className="btn ghost"
+            onClick={() => navigate(`/trip?stops=${from},,${to}&date=${date}`)}>
+            <span aria-hidden="true">＋</span> Add stop
+          </button>
+        </div>
       </form>
+      <p className="form-hint">Changing trains on the way? Add a stop to check whether you'll make your connection.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       <h2 className="section-h">Busy fog-belt routes</h2>
       <ul className="route-chips">
