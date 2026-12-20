@@ -71,6 +71,7 @@ export interface FogGrid {
 
 /** Where a running train is now (GPS from passengers on board). */
 export interface LivePosition {
+  status: string | null; // "running", "completed"
   station: string;
   station_name: string | null;
   where: string | null; // "at-station", "departed", ...
@@ -186,7 +187,8 @@ export interface TripChange {
   chance: number; // 0..1
   status: "safe" | "tight" | "miss";
   alternatives: NextTrain[];
-  change_min: [number, number, number]; // minutes to change platforms here: quickest, usual, slowest
+  change_min: [number, number, number]; // minutes from getting off to boarding the next train: quickest, usual, slowest
+  leave_from?: (StationRef & { km: number }) | null; // the next train leaves from another station in town
   /** observed: fresh GPS position; patchy: an old one; forecast: none yet; arrived: already there */
   confidence: "observed" | "patchy" | "forecast" | "arrived";
   silent_min: number | null; // minutes since the arriving train last reported its position
@@ -270,6 +272,8 @@ export const api = {
   /** One train's summary; fetches its timetable on the server if it's new to FogETA. */
   train: (number: string) => get<{ trains: TrainSummary[] }>("/trains", { number }).then((r) => r.trains[0]),
   search: (q: string) => get<{ trains: TrainHit[] }>("/trains/search", { q }).then((r) => r.trains),
+  /** Other stations in the same town, closest and busiest first. km: straight line, when known. */
+  nearby: (code: string) => get<{ stations: (StationRef & { km: number | null })[] }>("/stations", { near: code }).then((r) => r.stations),
   searchStations: (q: string) => get<{ stations: Station[] }>("/stations", { q }).then((r) => r.stations),
   predict: (p: { train: string; date?: string; at?: string; late?: string; live?: string }) => get<Prediction>("/predict", p),
   fogmap: (p: { train?: string; bbox?: string; start: string; hours: number }) => get<FogGrid>("/fogmap", p),

@@ -17,6 +17,12 @@ const sameLeg = (o: Option, leg: string) => {
   return o.number === number && o.from === a && o.to === b && !!dep && Math.abs(ms(o.dep) - ms(dep)) <= 30 * 60_000;
 };
 const nextDay = (d: string) => istDateFrom(d, 1);
+/** A stop is "CNB", or "CNB>CPA": arrive at Kanpur Central, next train from Kanpur Anwarganj. */
+const arrOf = (stop: string) => stop.split(">")[0];
+const depOf = (stop: string) => (stop.includes(">") ? stop.split(">")[1] : stop.split(">")[0]);
+/** Rough minutes to cross town between two stations, on top of the usual change (as the server reckons it). */
+const acrossTown = (km: number | null | undefined) => Math.round(8 + 4 * (km ?? 6));
+type Near = { code: string; name: string; km: number | null };
 
 function istDateFrom(d: string, add: number) {
   const t = new Date(`${d}T12:00:00+05:30`).getTime() + add * 86_400_000;
@@ -35,6 +41,8 @@ export default function Trip() {
   const watchId = params.get("watch");
   const stops = useMemo(() => {
     const s = (params.get("stops") ?? "").split(",").map((x) => x.trim().toUpperCase());
+    // Only change stations can have a second station.
+    s.forEach((x, i) => { if (x.includes(">") && (i === 0 || i === s.length - 1)) s[i] = arrOf(x); });
     while (s.length < 2) s.push("");
     return s.slice(0, MAX_STOPS);
   }, [params]);
@@ -43,6 +51,7 @@ export default function Trip() {
     return stops.slice(1).map((_, i) => l[i] ?? "");
   }, [params, stops]);
   const [arrivals, setArrivals] = useState<Record<number, string>>({});
+  const [nearKm, setNearKm] = useState<Record<string, number | null>>({}); // "CNB>CPA" -> km
   const stations = useStations();
 
   const update = (next: { stops?: string[]; legs?: string[]; date?: string; pace?: Pace; watch?: string | null }) => {
@@ -57,10 +66,16 @@ export default function Trip() {
     setParams(p, { replace: true });
   };
   const setStop = (i: number, code: string) => {
-    if (code === stops[i]) return;
-    const s = [...stops]; s[i] = code;
+    if (code === stops[i] || code === arrOf(stops[i])) return;
+    const s = [...stops]; s[i] = code; // a new arrival station drops the other station too
     // Trains on the stretches either side of this stop no longer fit.
     update({ stops: s, legs: legs.map((l, k) => (k === i - 1 || k >= i ? "" : l)) });
+  };
+  /** The next train leaves from `code` instead ("" = choosing; null = the same station). */
+  const setLeaveFrom = (i: number, code: string | null) => {
+    const s = [...stops]; s[i] = code === null ? arrOf(stops[i]) : `${arrOf(stops[i])}>${code}`;
+    if (s[i] === stops[i]) return;
+    update({ stops: s, legs: legs.map((l, k) => (k >= i ? "" : l)) });
   };
   const addStop = () => update({ stops: [...stops.slice(0, -1), "", stops[stops.length - 1]], legs: [...legs.slice(0, -1), "", ""] });
   // Dropping a change station joins the two stretches around it into one, with no train chosen yet.
@@ -71,7 +86,7 @@ export default function Trip() {
     update({ legs: legs.map((l, k) => (k === i ? leg : k > i ? "" : l)) });
   };
 
-  const ready = stops.every(Boolean) && legs.every(Boolean);
+  const ready = stops.every((x) => arrOf(x) && depOf(x)) && legs.every(Boolean);
   const [trip, setTrip] = useState<TripData | null>(null);
   const [error, setError] = useState("");
   const legText = legs.join("~");
@@ -101,8 +116,16 @@ export default function Trip() {
           {stops.map((code, i) => (
             <li key={i} className="trip-stop">
               <span className={i === 0 ? "ts-dot start" : i === stops.length - 1 ? "ts-dot end" : "ts-dot"} aria-hidden="true" />
-              <StationField id={`stop-${i}`} labelText={i === 0 ? "From" : i === stops.length - 1 ? "To" : `Change at (stop ${i})`}
-                value={code} onChange={(c) => c && setStop(i, c)} stations={stations} />
+              <div className="ts-fields">
+                <StationField id={`stop-${i}`} labelText={i === 0 ? "From" : i === stops.length - 1 ? "To" : `Change at (stop ${i})`}
+                  value={arrOf(code)} onChange={(c) => c && setStop(i, c)} stations={stations} />
+                {i > 0 && i < stops.length - 1 && arrOf(code) && (
+                  code.includes(">")
+                    ? <NearbyPicker id={`near-${i}`} at={arrOf(code)} value={depOf(code)} onChange={(c, km) => { setNearKm((m) => ({ ...m, [`${arrOf(code)}>${c}`]: km })); setLeaveFrom(i, c); }}
+                        onCancel={() => setLeaveFrom(i, null)} />
+                    : <button type="button" className="text-btn ts-near" onClick={() => setLeaveFrom(i, "")}>Next train leaves from another station nearby?</button>
+                )}
+              </div>
               {i > 0 && i < stops.length - 1 && (
                 <button type="button" className="ts-remove" onClick={() => removeStop(i)} aria-label={`Remove stop ${i}`}>×</button>
               )}
@@ -130,8 +153,10 @@ export default function Trip() {
         <h2 className="section-h">Your trains</h2>
         <ol className="trip-legs">
           {legs.map((leg, i) => {
-            const a = stops[i], b = stops[i + 1];
-            const after = i > 0 ? arrivals[i - 1] : undefined;
+            const a = depOf(stops[i]), b = arrOf(stops[i + 1]);
+            // Crossing town to another station: the next train has to leave that much later.
+            const cross = i > 0 && stops[i].includes(">") ? acrossTown(nearKm[stops[i]]) : 0;
+            const after = i > 0 && arrivals[i - 1] ? new Date(ms(arrivals[i - 1]) + cross * 60_000).toLocaleString("sv-SE", { timeZone: "Asia/Kolkata" }).replace(" ", "T").slice(0, 16) : undefined;
             const blocked = i > 0 && !legs[i - 1];
             return (
               <li key={`${i}-${a}-${b}`} className="trip-leg">
@@ -154,6 +179,32 @@ export default function Trip() {
         )}
       </div>
     </Page>
+  );
+}
+
+/** Choose another station in the same town for the next train, e.g. Kanpur Anwarganj after arriving at Kanpur Central. */
+function NearbyPicker({ id, at, value, onChange, onCancel }: {
+  id: string; at: string; value: string; onChange: (code: string, km: number | null) => void; onCancel: () => void;
+}) {
+  const [near, setNear] = useState<Near[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    setNear(null);
+    api.nearby(at).then((n) => live && setNear(n)).catch(() => live && setNear([]));
+    return () => { live = false; };
+  }, [at]);
+  const kmText = (n: Near) => (n.km !== null ? ` · ${n.km} km` : "");
+  return (
+    <div className="field ts-near-pick">
+      <label htmlFor={id}>Next train leaves from</label>
+      <div className="ts-near-row">
+        <select id={id} value={value} disabled={!near} onChange={(e) => { const n = near?.find((x) => x.code === e.target.value); if (n) onChange(n.code, n.km); }}>
+          <option value="">{!near ? "Finding stations nearby…" : near.length ? "Choose a station in the same town" : "No other station found nearby"}</option>
+          {near?.map((n) => <option key={n.code} value={n.code}>{n.name} ({n.code}){kmText(n)}</option>)}
+        </select>
+        <button type="button" className="text-btn" onClick={onCancel}>Same station</button>
+      </div>
+    </div>
   );
 }
 
@@ -271,7 +322,9 @@ function ChangeCard({ c, onSwap }: { c: TripChange; onSwap: (leg: string) => voi
   return (
     <div className={`tr-change ${c.status}`}>
       <div className="tc-head">
-        <span className="tc-at">Change at {c.at.name}</span>
+        <span className="tc-at">{c.leave_from
+          ? <>Change from {c.at.name} to {c.leave_from.name} <small>{c.leave_from.km} km across town</small></>
+          : <>Change at {c.at.name}</>}</span>
         <span className="tc-verdict">{verdict}</span>
       </div>
       <div className="tc-meter" role="img" aria-label={`About ${pct(c.chance)} chance of making this connection`}>
@@ -282,7 +335,9 @@ function ChangeCard({ c, onSwap }: { c: TripChange; onSwap: (leg: string) => voi
         The timetable gives you {duration(c.planned_min)}. With the fog and a usual change: likely {spare(c.likely_min - c.change_min[1])}
         {c.status !== "safe" && <> (if your train is as late as it could be and the change slow, {spare(c.worst_min - c.change_min[2])})</>}.
         You arrive {hhmm(c.arrive.likely)} ({delayText(c.arrive.delay_min.likely).toLowerCase()}); the next train leaves {hhmm(c.depart.likely)}.
-        {" "}Changing platforms at {c.at.name} takes about {c.change_min[1]} min ({c.change_min[0]} to {c.change_min[2]}).
+        {" "}{c.leave_from
+          ? `Getting out, across town to ${c.leave_from.name} and onto the train takes about ${c.change_min[1]} min (${c.change_min[0]} to ${c.change_min[2]}).`
+          : `Changing platforms at ${c.at.name} takes about ${c.change_min[1]} min (${c.change_min[0]} to ${c.change_min[2]}).`}
       </p>
       <p className={`tc-source ${c.confidence}`}>{SOURCE[c.confidence](c)}</p>
       {!!c.alternatives.length && (

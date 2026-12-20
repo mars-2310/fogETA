@@ -162,7 +162,13 @@ function Forecast({ pred, train, from, to, late, link }: {
 }) {
   const navigate = useNavigate();
   const stops = pred.stops;
-  const pos = useMemo(() => whereNow(stops), [stops]);
+  // With a live position, where the train is comes from RailRadar, not from the forecast's times.
+  const pos = useMemo<Position>(() => {
+    const i = pred.live ? stops.findIndex((s) => s.code === pred.live!.station) : -1;
+    if (i < 0) return whereNow(stops);
+    if (pred.live!.status === "completed" || i === stops.length - 1) return { state: "after", i };
+    return { state: "between", i };
+  }, [stops, pred.live]);
   const sections = useMemo(() => new Map(pred.sections.map((s) => [`${s.from}>${s.to}`, s])), [pred.sections]);
   const fromIdx = stops.findIndex((s) => s.code === from);
   const toIdx = stops.findIndex((s) => s.code === to);
@@ -176,16 +182,29 @@ function Forecast({ pred, train, from, to, late, link }: {
   };
 
   const last = stops[stops.length - 1];
+  const lv = pred.live;
+  const ago = lv?.updated ? Math.round((Date.now() - parseIST(lv.updated).getTime()) / 60000) : null;
+  const asOf = lv?.updated ? ` Live position as of ${hhmm(lv.updated)}${ago !== null && ago > 1 ? ` (${duration(ago)} ago)` : ""}.` : "";
   let now;
-  if (pos.state === "before") {
+  if (lv && pos.i >= 0 && stops[pos.i]?.code === lv.station) {
+    const here = stops[pos.i];
+    const when = here.actual ?? here.likely;
+    const next = stops[pos.i + 1];
+    if (pos.state === "after") {
+      now = <><strong>Arrived at {here.name} at {hhmm(when)}</strong><p>{delayText(lv.delay_min)}.{asOf}</p></>;
+    } else if (lv.where === "at-station") {
+      now = <><strong>At {here.name} now</strong><p>Reached at {hhmm(when)}, {delayText(lv.delay_min).toLowerCase()}.{next ? ` Next: ${next.name}, expected ${hhmm(next.likely)}.` : ""}{asOf}</p></>;
+    } else {
+      now = <><strong>Left {here.name}{here.actual ? ` at ${hhmm(here.actual)}` : ""}</strong>
+        <p>{delayText(lv.delay_min)}.{next ? ` Next: ${next.name}, expected ${hhmm(next.likely)}.` : ""}{asOf}</p></>;
+    }
+  } else if (pos.state === "before") {
     now = <><strong>Not left {stops[0].name} yet</strong><p>Expected to leave at {hhmm(stops[0].likely)}, {dayLabel(stops[0].likely)}.</p></>;
   } else if (pos.state === "between") {
     now = <><strong>Probably between {stops[pos.i].name} and {stops[pos.i + 1].name}</strong>
-      <p>{pred.live
-        ? `Worked out from its live position${pred.live.updated ? ` at ${hhmm(pred.live.updated)}` : ""} and the fog ahead.`
-        : "Estimated from the timetable and fog forecast, not live tracking. If you know where it is, update the forecast below."}</p></>;
+      <p>Estimated from the timetable and fog forecast: RailRadar has no live position for this run. If you know where it is, update the forecast below.</p></>;
   } else {
-    now = <><strong>Probably arrived at {last.name}</strong><p>Expected around {hhmm(last.likely)}, {dayLabel(last.likely)}.</p></>;
+    now = <><strong>Probably arrived at {last.name}</strong><p>Expected around {hhmm(last.likely)}, {dayLabel(last.likely)}. No live record of this run.</p></>;
   }
 
   const fog = pred.sections.filter((x) => x.added_min >= 5);
@@ -200,11 +219,11 @@ function Forecast({ pred, train, from, to, late, link }: {
       {pred.live && (
         <div className="live-banner" role="status">
           <span>
-            <span className="live-dot" aria-hidden="true" /> Live: {pred.live.where === "at-station" ? "at" : "last passed"} {place(pred.live.station_name ?? pred.live.station)},{" "}
+            <span className="live-dot" aria-hidden="true" /> Live: {pred.live.status === "completed" ? "arrived at" : pred.live.where === "at-station" ? "at" : "last passed"} {place(pred.live.station_name ?? pred.live.station)},{" "}
             {delayText(pred.live.delay_min).toLowerCase()}
             {pred.live.updated && <small> · as of {hhmm(pred.live.updated)}</small>}
           </span>
-          <span>Forecast from here on</span>
+          <span>{pred.live.status === "completed" ? "Journey complete" : "Forecast from here on"}</span>
         </div>
       )}
       {pred.mode === "live" && !pred.live && (
@@ -293,7 +312,7 @@ function Forecast({ pred, train, from, to, late, link }: {
                   <span className="here-mark" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 11h14M8 17l-2 4M16 17l2 4" /></svg>
                   </span>
-                  <span className="here-label">Train is probably here <small>{pred.live ? "from its live position" : "estimate, not live tracking"}</small></span>
+                  <span className="here-label">{pred.live ? <>Train is here <small>live position{pred.live.where === "at-station" ? ", at the station" : ""}</small></> : <>Train is probably here <small>estimate, not live tracking</small></>}</span>
                 </li>
               )}
               {sec && sec.added_min >= 5 && sec.fog_start && sec.fog_end && (

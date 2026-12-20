@@ -24,7 +24,7 @@ DIST = ROOT / "frontend" / "dist"
 sys.path.insert(0, str(ROOT / "backend"))
 
 from api.service import (BadRequest, Unavailable, corrected, fog_map, journey, list_stations,  # noqa: E402
-                         list_trains, run_prediction, search_trains, set_railradar, trip)
+                         list_trains, nearby_stations, run_prediction, search_trains, set_railradar, trip)
 from fogeta.railradar import LocalStore, RailRadar, key_from_env  # noqa: E402
 from fogeta.forecast import FogNightScenario, OpenMeteoProvider  # noqa: E402
 from fogeta.observed import shared_stations  # noqa: E402
@@ -74,6 +74,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, {"trains": list_trains(q.get("q", ""), q.get("number"))})
             if url.path == "/api/trains/search":
                 return self._json(200, {"trains": search_trains(q.get("q", ""))})
+            if url.path == "/api/stations" and q.get("near"):
+                return self._json(200, {"stations": nearby_stations(q["near"])})
             if url.path == "/api/stations":
                 return self._json(200, {"stations": list_stations(q.get("q", ""))})
             if url.path == "/api/predict":

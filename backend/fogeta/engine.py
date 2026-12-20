@@ -45,7 +45,7 @@ class FogParams:
     caution_share: float = 0.25  # assumed: distance run on double yellow during fog procedure
     very_dense_kmh: float = 25  # assumed: what loco pilots do below 50 m, whatever the rule allows
     vis_factor: float = 1.0  # scale forecast visibility (forecast uncertainty)
-    recovery: float = 0.05  # share of scheduled running time a late train can make up in clear weather
+    recovery: float = 0.02  # share of scheduled running time a late train makes up in clear weather (18 Dec replay)
     min_dwell: float = 2.0  # minutes a late train still spends at a stop
 
     def cap(self, vis_m: float, automatic: bool = False) -> float | None:
@@ -60,11 +60,11 @@ class FogParams:
 
 
 SCENARIOS = {
-    "optimistic": FogParams(caution_share=0.1, very_dense_kmh=35, vis_factor=1.4, recovery=0.07),
+    "optimistic": FogParams(caution_share=0.1, very_dense_kmh=35, vis_factor=1.4, recovery=0.05),
     "likely": FogParams(),
     # No working fog safe device on the locomotive, and a train ahead half the way.
     "pessimistic": FogParams(auto_kmh=60, absolute_kmh=50, caution_share=0.5, very_dense_kmh=15,
-                             vis_factor=0.7, recovery=0.03),
+                             vis_factor=0.7, recovery=0.0),
 }
 
 
@@ -86,7 +86,6 @@ class Section:
     from_code: str
     to_code: str
     added_min: float = 0.0
-    ahead_min: float = 0.0  # delay taken from what trains ahead lost here, on top of added_min
     fog_km: float = 0.0
     worst_vis_m: float = math.inf
     fog_start: datetime | None = None
@@ -110,14 +109,13 @@ def service_start(train: Train, service_date: str, dep_override: str | None = No
 
 
 def simulate(train: Train, start: datetime, provider, params: FogParams, scenario: str = "",
-             from_code: str | None = None, late_min: float = 0.0, ahead=None) -> Run:
+             from_code: str | None = None, late_min: float = 0.0) -> Run:
     """Simulate one run.
 
     start: scheduled departure from the origin (IST).
     from_code / late_min: live mode. The train is at (or just leaving) station
     from_code, running late_min minutes late; simulate the rest of the route.
     Without from_code, late_min is a late start from the origin.
-    ahead: a TrainsAhead, blended in wherever a train has just run the same track.
     """
     pts = train.points
     automatic = automatic_hops(pts)
@@ -142,9 +140,6 @@ def simulate(train: Train, start: datetime, provider, params: FogParams, scenari
             lon = a.lon + f * (b.lon - a.lon)
             vis = provider.visibility(lat, lon, t) * params.vis_factor
             cap = params.cap(vis, auto)
-            clear = sub_min - min(sub_min * params.recovery, max(delay, 0.0))
-            known = ahead.step(a.km + f * dist, t, sub_km, sub_min, clear) if ahead and sub_min > 0 else None
-            weight, seen_min = known if known else (0.0, None)
             if cap is not None and cap < sched_speed:
                 dt = sub_km / cap * 60
                 sec.fog_km += sub_km
@@ -152,12 +147,8 @@ def simulate(train: Train, start: datetime, provider, params: FogParams, scenari
                 sec.fog_start = sec.fog_start or t
                 sec.fog_end = t + timedelta(minutes=dt)
             else:
-                dt = clear
-            sec.added_min += (1 - weight) * (dt - sub_min)  # negative: time recovered
-            if known:
-                extra = weight * (seen_min[scenario or "likely"] - sub_min)
-                sec.ahead_min += extra
-                dt = sub_min + (1 - weight) * (dt - sub_min) + extra
+                dt = sub_min - min(sub_min * params.recovery, max(delay, 0.0))
+            sec.added_min += dt - sub_min  # negative: time recovered
             t += timedelta(minutes=dt)
             delay += dt - sub_min
 
@@ -187,8 +178,8 @@ class Prediction:
 
 
 def predict(train: Train, start: datetime, provider, from_code: str | None = None,
-            late_min: float = 0.0, scenarios=None, ahead=None) -> Prediction:
+            late_min: float = 0.0, scenarios=None) -> Prediction:
     provider.prepare(train)
     scenarios = scenarios or SCENARIOS
-    return Prediction(train, {name: simulate(train, start, provider, p, name, from_code, late_min, ahead)
+    return Prediction(train, {name: simulate(train, start, provider, p, name, from_code, late_min)
                               for name, p in scenarios.items()})

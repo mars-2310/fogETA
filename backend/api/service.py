@@ -8,11 +8,12 @@ import urllib.error
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
-from fogeta.ahead import TrainsAhead, stretches
 from fogeta.cli import fmt_delay, iso, to_json
 from fogeta.engine import predict, service_start
 from fogeta.observed import ObservedCorrection, shared_stations
 from fogeta import alerts, railradar as rr_mod
+from fogeta.progress import last_observed
+from fogeta.spread import widen as widen_range
 from fogeta.timetable import DATA_DIR, load_train, train_from_data
 
 log = logging.getLogger(__name__)
@@ -170,66 +171,13 @@ def live_position(train, date: str) -> dict | None:
     except (rr_mod.NotFound, rr_mod.Unavailable):
         log.warning("no live position for %s", train.number, exc_info=True)
         return None
-    if not pos or pos.get("status") not in ("running", None):
+    if not pos or pos.get("status") not in ("running", "completed", None):
         return None
     try:
         train.index_of(pos["station"])
     except KeyError:
         return None
     return pos
-
-
-AHEAD_HOURS = 5  # how recently another train must have run the track
-AHEAD_MAX_AGE_S = 1800  # a running train's record is good for this long
-# RailRadar requests each forecast may spend on this. 0 = only use records we already have: on
-# the one night we could replay (18 Dec), trains ahead didn't improve the forecast, so it isn't
-# worth the quota until scripts/backtest_ahead.py shows otherwise.
-AHEAD_NEW_REQUESTS = 0
-AHEAD_RESERVE = 100  # never spend any once the month's allowance falls to this
-
-
-def trains_ahead(train, position: dict) -> TrainsAhead | None:
-    """What trains that just ran the track ahead of this one met there. Uses records we already
-    have, plus up to AHEAD_NEW_REQUESTS new ones for the trains that covered the most of it."""
-    if _rr is None:
-        return None
-    now = datetime.now(IST).replace(tzinfo=None)
-    ours = {p.code: p.km for p in train.points[train.index_of(position["station"]):]}
-    ranked = []
-    for n in train_numbers():
-        if n == train.number:
-            continue
-        try:
-            other = _train(n)
-        except (BadRequest, Unavailable):
-            continue
-        for back in range(3):
-            day = (now - timedelta(days=back)).date()
-            start = service_start(other, day.isoformat(), None)
-            if start > now or not other.runs_on(day):
-                continue
-            kms = [ours[p.code] for p in other.points if p.code in ours
-                   and now - timedelta(hours=AHEAD_HOURS) <= start + timedelta(minutes=p.sched_dep) <= now]
-            if len(kms) >= 2 and kms[-1] - kms[0] >= 50:  # same direction, and a useful length
-                ranked.append((kms[-1] - kms[0], n, day.isoformat(), other))
-    ranked.sort(key=lambda r: r[:3], reverse=True)
-
-    found, new = [], 0
-    for _, n, day, other in ranked:
-        saved = _rr.saved_live(n, day)
-        pos = saved[1] if saved else None
-        fresh = saved and (pos.get("status") == "completed"
-                           or datetime.now().timestamp() - saved[0] < AHEAD_MAX_AGE_S)
-        left = _rr.requests_left
-        if not fresh and new < AHEAD_NEW_REQUESTS and (left is None or left > AHEAD_RESERVE):
-            new += 1
-            try:
-                pos = _rr.live(n, day, AHEAD_MAX_AGE_S)
-            except (rr_mod.NotFound, rr_mod.Unavailable):
-                log.warning("no live record for %s", n, exc_info=True)
-                new = AHEAD_NEW_REQUESTS  # it's down or used up: stop asking
-        found += stretches(other, (pos or {}).get("seen"))
-    return TrainsAhead(train, found, now)
 
 
 def _with_covered(out: dict, train, start: datetime, seen: list[dict] | None) -> None:
@@ -257,7 +205,26 @@ def _with_covered(out: dict, train, start: datetime, seen: list[dict] | None) ->
             "delay_min": {"likely": delay or 0, "low": delay or 0, "high": delay or 0},
             "passed": True, "actual": actual, "observed": bool(r.get("observed")) if actual else False,
         })
+    # The station the live position is at (or last left): its real time too, when reported.
+    here, r = out["stops"][0], real.get(out["stops"][0]["code"]) or {}
+    if r.get("arr") or r.get("dep"):
+        here["actual"], here["observed"] = r.get("arr") or r.get("dep"), bool(r.get("observed"))
     out["stops"] = covered + out["stops"]
+
+
+def _mark_passed(out: dict, train, at: str, position: dict) -> None:
+    """Stops after `at` that RailRadar says the train is beyond, though nobody saw it there: passed,
+    at our estimated time, and no later than RailRadar's report."""
+    a, b = train.index_of(at), train.index_of(position["station"])
+    by = position.get("updated")
+    for st in out["stops"]:
+        if a < train.index_of(st["code"]) < b:
+            if by:
+                due = datetime.fromisoformat(st["scheduled"])
+                for k, d in (("likely", "likely"), ("earliest", "low"), ("latest", "high")):
+                    st[k] = min(st[k], by)
+                    st["delay_min"][d] = round((datetime.fromisoformat(st[k]) - due).total_seconds() / 60)
+            st.update(passed=True, actual=None, observed=False)
 
 
 def _conditions(out: dict, provider) -> dict | None:
@@ -313,15 +280,21 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
     if not train.runs_on(day):
         days = ", ".join(d.capitalize() for d in train.run_days)
         raise BadRequest(f"{train.number} doesn't leave {train.points[0].name} on {day:%A}s (it runs {days})")
-    position = ahead = None
+    position = None
     if live and not at and not dep:
         position = live_position(train, date)
         if position:
             at, late = position["station"], float(position["delay_min"])
-            ahead = trains_ahead(train, position)
+            # Between stations that delay is often just the last one carried forward: restart from
+            # the last station the train was really seen leaving, at the time it left.
+            seen = last_observed(train, service_start(train, date), position) if position.get("status") != "completed" else None
+            if seen:
+                at, late = seen.code, seen.late_min
+                position = {**position, "observed_station": seen.code, "observed_at": iso(seen.left)}
     start = service_start(train, date, dep)
-    pred = predict(train, start, provider, at, late, ahead=ahead)
+    pred = predict(train, start, provider, at, late)
     out = to_json(pred, start)
+    widen_range(out["stops"])
     final = out["stops"][-1]
     d = final["delay_min"]
     out["summary"] = {
@@ -337,10 +310,11 @@ def run_prediction(provider, train_number, date=None, at=None, late=0.0, dep=Non
         out["observations"] = provider.used(since=recent)
     if at:
         _with_covered(out, train, start, (position or {}).get("seen"))
+        if position:
+            _mark_passed(out, train, at, position)
     out["inputs"] = {"date": date, "at": at, "late": late, "dep": dep or train.origin_dep_hhmm}
     if position:
         out["live"] = position
-        out["trains_ahead"] = ahead.to_json() if ahead else []
     out["conditions"] = _conditions(out, provider)
     out["timetable_source"] = train.source
     return out
@@ -379,6 +353,82 @@ def list_stations(query: str = "", limit: int = 40) -> list[dict]:
     out = [s for s in seen.values() if not q or q in s["code"].lower() or q in s["name"].lower()]
     out.sort(key=lambda s: (s["code"].lower() != q, -s["trains"], not s["name"].lower().startswith(q), s["name"]))
     return out[:limit] if q else out
+
+
+# ---------- stations in the same city, for a change that means going to another station ----------
+
+# Cities whose stations don't share a first word. Codes that don't exist are ignored.
+CITY_GROUPS = [
+    {"NDLS", "DLI", "NZM", "ANVT", "DEE", "DSA", "DEC", "DSJ", "GZB"},
+    {"CSMT", "LTT", "BCT", "MMCT", "DR", "BDTS", "TNA", "KYN", "PNVL"},
+    {"HWH", "SDAH", "KOAA", "SRC", "SHM"},
+    {"MAS", "MS", "MSB", "TBM", "PER"},
+    {"PRYJ", "PCOI", "PRRB", "PRG", "PYGS", "PFM", "SFG", "NYN"},
+    {"BSB", "BSBS", "BNRS", "BCY", "DDU"},
+    {"PNBE", "RJPB", "PPTA", "DNR", "PNC"},
+    {"SC", "HYB", "KCG", "LPI"},
+    {"SBC", "YPR", "SMVB", "BNC", "KJM"},
+    {"ADI", "SBT", "SBIB", "MAN"},
+    {"JP", "GADJ", "DPA"},
+    {"BPL", "RKMP"},
+    {"LKO", "LJN", "LC", "AMV", "ASH", "BNZ", "GTNR"},
+]
+NEARBY_KM = 8       # a station this close counts as nearby even with another name
+SAME_CITY_KM = 40   # a same-name station further than this isn't in the same city
+_NOT_PASSENGER = re.compile(r"\b(cabin|yard|goods|siding|panel|pan|depot|shed|block|lobby|works|limited|marshal|container|crew|blockhut)\b", re.I)
+_SKIP_WORDS = {"new", "old", "north", "south", "east", "west", "upper", "lower", "m/s"}
+
+
+def _city_word(name: str) -> str:
+    words = [w for w in re.split(r"[\s,./()-]+", name.lower()) if w]
+    for w in words:
+        if w not in _SKIP_WORDS:
+            return w
+    return words[0] if words else ""
+
+
+@lru_cache(maxsize=1)
+def _station_coords() -> dict[str, tuple[float, float]]:
+    """Where stations are, from the timetables we have (bundled and fetched)."""
+    out = {}
+    for n in train_numbers():
+        try:
+            for p in _train(n).points:
+                out.setdefault(p.code, (p.lat, p.lon))
+        except (BadRequest, Unavailable):
+            continue
+    return out
+
+
+def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+
+def nearby_stations(code: str, limit: int = 8) -> list[dict]:
+    """Other stations in the same city: where a connecting train might leave from instead.
+    km is straight-line distance when we know where both are (else None)."""
+    code = (code or "").strip().upper()
+    names = {**{c: s["name"] for c, s in _served_stations().items()}, **_all_station_names()}
+    if code not in names:
+        raise BadRequest(f"Unknown station {code}")
+    city, coords = _city_word(names[code]), _station_coords()
+    here = coords.get(code)
+    group = next((g for g in CITY_GROUPS if code in g), set())
+    found = {}
+    for c, name in names.items():
+        if c == code or c.startswith("XX-") or any(ch.isdigit() for ch in c) or _NOT_PASSENGER.search(name):
+            continue
+        km = round(_km(here, coords[c]), 1) if here and c in coords else None
+        same = c in group or _city_word(name) == city
+        if (same and (km is None or km <= SAME_CITY_KM)) or (km is not None and km <= NEARBY_KM):
+            found[c] = {"code": c, "name": name, "km": km, "same": same}
+    served = _served_stations()
+    # Same-city stations first (that's usually what people mean), the busier ones first, then the closest.
+    out = sorted(found.values(), key=lambda s: (not s["same"], -served.get(s["code"], {}).get("trains", 0),
+                                                s["km"] if s["km"] is not None else 99))
+    return [{k: v for k, v in s.items() if k != "same"} for s in out[:limit]]
 
 
 def _stop_view(s: dict) -> dict:
@@ -582,10 +632,7 @@ def _parse_legs(text: str) -> list[dict]:
         raise BadRequest("Choose at least one train")
     if len(legs) > MAX_LEGS:
         raise BadRequest(f"At most {MAX_LEGS} trains in one trip")
-    for x, y in zip(legs, legs[1:]):
-        if x["to"] != y["from"]:
-            raise BadRequest(f"Train {y['number']} starts at {y['from']}, but the train before ends at {x['to']}")
-    return legs
+    return legs  # a next train from another station is checked in trip(), once we know where both are
 
 
 def _chance(arrive: dict, depart: dict, change: float = CHANGE_MIN, n: int = 4000) -> float:
@@ -593,7 +640,8 @@ def _chance(arrive: dict, depart: dict, change: float = CHANGE_MIN, n: int = 400
     return alerts.chance(arrive, depart, (change, change, change), n)
 
 
-def _next_trains(at: str, to: str, after: datetime, worst: datetime, skip: str, slowest: float = CHANGE_MIN) -> list[dict]:
+def _next_trains(at: str, to: str, after: datetime, worst: datetime, skip: str, slowest: float = CHANGE_MIN,
+                 quickest: float = CHANGE_MIN) -> list[dict]:
     """Direct trains from `at` to `to` you could still catch after arriving at `after` (likely)
     or `worst` (worst case). Uses the route planner (1 request per station pair a day, cached)."""
     if _rr is None:
@@ -611,7 +659,7 @@ def _next_trains(at: str, to: str, after: datetime, worst: datetime, skip: str, 
             if leg["number"] == skip or not leg["from"]["time"] or not leg["to"]["time"]:
                 continue
             dep = datetime.fromisoformat(leg["from"]["time"])
-            if dep < after + timedelta(minutes=CHANGE_MIN) or any(f["number"] == leg["number"] for f in found):
+            if dep < after + timedelta(minutes=quickest) or any(f["number"] == leg["number"] for f in found):
                 continue
             found.append({"number": leg["number"], "name": leg["name"],
                           "from": {"code": at, "name": leg["from"]["name"], "scheduled": leg["from"]["time"]},
@@ -648,13 +696,14 @@ def trip(provider, legs_text: str, pace: str = "normal", now: datetime | None = 
     if pace not in alerts.PACE:
         raise BadRequest(f"pace must be one of {', '.join(alerts.PACE)}")
     now = now or datetime.now(IST).replace(tzinfo=None)
-    out = []
+    out, points = [], []
     for leg in legs:
         t = get_train(leg["number"])  # may fetch the timetable (1 request, then saved)
         codes = [p.code for p in t.points]
         if leg["from"] not in codes or leg["to"] not in codes or codes.index(leg["from"]) >= codes.index(leg["to"]):
             raise BadRequest(f"{t.number} doesn't run from {leg['from']} to {leg['to']}")
         pt = t.points[t.index_of(leg["from"])]
+        points.append((pt, t.points[t.index_of(leg["to"])]))
         origin = (leg["dep"] - timedelta(minutes=pt.sched_dep)).date().isoformat()
         pred = run_prediction(provider, t.number, origin, live=True)
         by = {st["code"]: st for st in pred["stops"]}
@@ -665,17 +714,27 @@ def trip(provider, legs_text: str, pace: str = "normal", now: datetime | None = 
                     "from": {"code": a["code"], "name": a["name"], "passed": bool(a.get("passed")), **_departure(t, pt, a)},
                     "to": {"code": b["code"], "name": b["name"], "passed": bool(b.get("passed")), **_stop_view(b)},
                     "live": pred.get("live")})
+    gaps = []  # km between where one train arrives and the next leaves (0: same station)
+    for i, (x, y) in enumerate(zip(legs, legs[1:])):
+        a, b = points[i][1], points[i + 1][0]
+        km = 0.0 if x["to"] == y["from"] else round(_km((a.lat, a.lon), (b.lat, b.lon)), 1)
+        if km > SAME_CITY_KM:
+            raise BadRequest(f"Train {y['number']} leaves from {b.name}, {round(km)} km from {a.name} where the "
+                             "train before arrives. Pick a station in the same town.")
+        gaps.append(km)
     changes = []
     for i, (x, y) in enumerate(zip(out, out[1:])):
         # The arriving train's last GPS report: the older it is, the later it could really be.
         silent = None if x["to"]["passed"] else alerts.silence((x.get("live") or {}).get("updated"), now)
         conf = "arrived" if x["to"]["passed"] else alerts.confidence(silent)
         arrive, depart = alerts.widen(x["to"], silent), y["from"]
-        change = alerts.change_time(arrive["code"], pace)
+        change = alerts.transfer_time(arrive["code"], depart["code"], gaps[i], pace)
         p = alerts.chance(arrive, depart, change)
         late_arrival = datetime.fromisoformat(arrive["likely"])
         changes.append({
             "at": {"code": arrive["code"], "name": arrive["name"]},
+            # the next train leaves from another station in town: get there by road
+            "leave_from": {"code": depart["code"], "name": depart["name"], "km": gaps[i]} if gaps[i] else None,
             "arrive": _stop_view(arrive), "depart": _stop_view(depart),
             "planned_min": round(_minutes(arrive["scheduled"], depart["scheduled"])),
             "likely_min": round(_minutes(arrive["likely"], depart["likely"])),
@@ -687,10 +746,10 @@ def trip(provider, legs_text: str, pace: str = "normal", now: datetime | None = 
             "silent_min": round(silent) if silent is not None else None,
             "minutes_left": round(_minutes(now.isoformat(timespec="minutes"), depart["likely"])),
             "alternatives": [] if p >= 0.9 else _next_trains(
-                arrive["code"], legs[i + 1]["to"],
+                depart["code"], legs[i + 1]["to"],
                 # you only need another train if you missed this one, so not one that leaves before it
                 max(late_arrival, datetime.fromisoformat(depart["scheduled"]) - timedelta(minutes=change[0])),
-                datetime.fromisoformat(arrive["latest"]), y["number"], change[2]),
+                datetime.fromisoformat(arrive["latest"]), y["number"], change[2], change[0]),
         })
     return {"legs": out, "changes": changes, "change_min": CHANGE_MIN, "pace": pace, "checked": now.isoformat(timespec="minutes")}
 

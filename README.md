@@ -127,6 +127,16 @@ worst case, each with a button to switch to it. Only fog delays are counted. Sta
 "Add stop" on the journey search, from "Taking more than one train?" in the train search, or
 "Catching another train?" on any train's page (which starts the trip with that train).
 
+**Next train from another station in town.** At a change stop, "Next train leaves from another
+station nearby?" lets you arrive at one station and leave from another, e.g. Prayagraj → Kanpur
+Central, then Kanpur Anwarganj → Kasganj. Nearby stations (`GET /stations?near=CNB`) are ones
+whose name starts with the same town, a short list for cities whose stations don't (Delhi,
+Mumbai, Kolkata, Prayagraj, Lucknow…), or anything within 8 km by the coordinates in the
+timetables we have; goods sheds, cabins and sidings are left out. The time to change then
+includes the trip across town: about 8 min plus 4 min per straight-line km on top of the usual
+change, with a wider range (Kanpur Central to Anwarganj, 2.2 km: 17 to 63 min, usually 32).
+Stations more than 40 km apart are refused.
+
 **Connection alerts.** "Watch this trip" keeps checking it while you travel: every 10 minutes
 (EventBridge on AWS, a background thread locally), FogETA forecasts the trip again from the latest
 live positions and weather, saves the reading (DynamoDB), and sends an alert when a connection is
@@ -200,7 +210,7 @@ treated as absolute block. These are Northern Railway's rules, applied to the wh
 | Visibility that counts as fog | below 500 m | the rules say "in his judgement" |
 | Distance run on double yellow | 25% | automatic sections, below 180 m; 10% optimistic, 50% pessimistic |
 | Speed below 50 m | 25 km/h | very dense fog; 35 optimistic, 15 pessimistic |
-| Recovery when late, clear weather | 5% of running time | timetable slack |
+| Recovery when late, clear weather | 2% of running time | 5% optimistic, none pessimistic; 0-2% fitted the 18 Dec replay best, but only about 1 minute better than 5% |
 | Minimum dwell when late | 2 min | |
 
 **Validation plan:** each night this weekend, forecast 3 to 4 trains before departure, record their
@@ -229,7 +239,7 @@ Record before the trains leave. Next day, fill in the actual arrivals and score 
 
 ```bash
 python scripts/record_actuals.py    # 1 RailRadar request per finished run, saved for reuse
-python scripts/backtest_ahead.py    # no requests: did looking at trains ahead help?
+python scripts/measure_spread.py    # no requests: how far off are we, by hours ahead?
 ```
 
 Only arrivals someone on board reported are used; look the others up on NTES by hand.
@@ -239,10 +249,18 @@ Only arrivals someone on board reported are used; look the others up on NTES by 
 arrived 26 minutes to 3 h 38 min late, and several lost an hour or more between Delhi and Kanpur.
 We don't know why; our forecast showed no fog delay there.
 
-**Trains ahead** (`backend/fogeta/ahead.py`): when a train is running, its forecast also uses how fast
-other trains just ran the same track. On 18 Dec this made no difference (48.1 minutes average error
-with and without), mostly because RailRadar saw few trains leave New Delhi. So it uses only records
-the app already has and spends no extra requests (`AHEAD_NEW_REQUESTS` in `backend/api/service.py`).
+**Recalculating at every station** (`backend/fogeta/progress.py`): while a train runs, the forecast
+restarts from the last station it was really seen leaving, at its actual departure time, and only the
+track ahead is forecast. Replaying 17 runs from 18 Dec, arrivals 1-2 hours ahead were off by 19
+minutes on average, against 40 for the timetable. Beyond 12 hours it was no better than the timetable.
+
+**Ranges** (`backend/fogeta/spread.py`) are widened by the errors measured in that replay, growing with
+the time since the train was last seen. On trains left out of the measurement, 71-84% of arrivals up to
+8 hours ahead fell inside (aim: 80%), and 62-69% beyond that. It's one night's data: run
+`python scripts/measure_spread.py` again as more nights are recorded.
+
+We also tried adjusting for how fast the trains in front had just run the same track. It made no
+difference on 18 Dec (44.1 minutes average error either way), so we took it out.
 
 ## Deploy to AWS
 
@@ -306,7 +324,8 @@ backend/fogeta/timetable.py   load a route as time-stamped points
 backend/fogeta/forecast.py    Open-Meteo provider + offline test fog night
 backend/fogeta/engine.py      simulation, scenarios, live updates
 backend/fogeta/signalling.py  which sections have automatic signalling
-backend/fogeta/ahead.py       what trains ahead met on the same track
+backend/fogeta/progress.py    where a running train was last really seen
+backend/fogeta/spread.py      how wide the range should be, from measured errors
 backend/fogeta/observed.py    live airport reports and the forecast correction
 backend/fogeta/railradar.py   every train in India on demand (RailRadar client, cached)
 backend/fogeta/cli.py         command line and JSON output
@@ -318,7 +337,7 @@ backend/data/trains/          prepared routes
 template.yaml                 AWS SAM template
 scripts/prepare_trains.py     build route files from DataMeet
 scripts/record_actuals.py     fill in actual arrivals and score the forecasts
-scripts/backtest_ahead.py     replay finished runs with and without trains ahead
+scripts/measure_spread.py     measure forecast errors by hours ahead
 scripts/record_forecasts.py   save forecasts for checking against actual delays
 tests/test_backend.py         offline tests
 frontend/src/pages/           Home (search), Journey (compare trains), Train (timeline)

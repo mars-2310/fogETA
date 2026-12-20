@@ -180,14 +180,17 @@ def test_stations_search():
 
 
 def test_journey_compares_trains(table, fake_weather):
-    code, body = get(http.journey_handler, **{"from": "CNB", "to": "NDLS", "date": TODAY})
+    # 12301 reaches Kanpur the morning after it leaves Howrah: pick a day after one it runs on.
+    day = next((_today + timedelta(days=k)).isoformat() for k in range(3)
+               if (_today + timedelta(days=k - 1)).strftime("%a") not in ("Fri", "Sun"))
+    code, body = get(http.journey_handler, **{"from": "CNB", "to": "NDLS", "date": day})
     assert code == 200, body
     nums = [t["number"] for t in body["trains"]]
     assert "12301" in nums and len(nums) >= 5
     for t in body["trains"]:
         assert t["from"]["code"] == "CNB" and t["to"]["code"] == "NDLS"
         assert t["from"]["likely"] <= t["to"]["likely"]
-        assert t["from"]["likely"][:10] == TODAY or t["from"]["scheduled"][:10] == TODAY
+        assert t["from"]["likely"][:10] == day or t["from"]["scheduled"][:10] == day
     assert [t["from"]["likely"] for t in body["trains"]] == sorted(t["from"]["likely"] for t in body["trains"])
 
 
@@ -498,60 +501,6 @@ def test_automatic_sections():
     assert not any(automatic_hops(pts))
 
 
-# ---------- trains ahead ----------
-
-class _Clear:
-    def prepare(self, train):
-        pass
-
-    def visibility(self, lat, lon, when):
-        return 10000.0
-
-
-def _seen(train, start, a, b, extra_min):
-    """The train left `a` on time and reached `b` extra_min late."""
-    at = {p.code: p for p in train.points}
-    iso = lambda m: (start + timedelta(minutes=m)).isoformat(timespec="minutes")
-    return [{"code": a, "arr": None, "dep": iso(at[a].sched_dep), "observed": True},
-            {"code": b, "arr": iso(at[b].sched_arr + extra_min), "dep": None, "observed": True}]
-
-
-def _ahead_case(extra_min, ours="12302", other="12310", hours_later=2.0, a="NDLS", b="CNB"):
-    """Our train leaves `a` some hours after `other` did; returns our delay at `b`."""
-    from fogeta.ahead import TrainsAhead, stretches
-    from fogeta.engine import predict, service_start
-    from fogeta.timetable import load_train
-    mine, theirs = load_train(ours), load_train(other)
-    start = service_start(mine, "2026-12-19")
-    i = {p.code: p for p in mine.points}
-    j = {p.code: p for p in theirs.points}
-    leave = start + timedelta(minutes=i["NDLS"].sched_dep)
-    other_start = leave - timedelta(hours=hours_later, minutes=j["NDLS"].sched_dep)
-    found = stretches(theirs, _seen(theirs, other_start, a, b, extra_min))
-    ahead = TrainsAhead(mine, found, leave + timedelta(days=1))
-    run = predict(mine, start, _Clear(), ahead=ahead).runs["likely"]
-    return next(s for s in run.stops if s.code == "CNB").delay_min, ahead
-
-
-def test_slow_train_ahead_delays_ours():
-    delay, ahead = _ahead_case(90)
-    assert 15 < delay < 60 and ahead.to_json()[0]["lost_min"] == 90  # one train: counts for less than half
-    assert _ahead_case(0)[0] == pytest.approx(0, abs=1)
-
-
-def test_trains_ahead_are_ignored_when_they_say_nothing():
-    assert _ahead_case(90, hours_later=9)[0] == pytest.approx(0, abs=1)  # too long ago
-    from fogeta.ahead import TrainsAhead, stretches
-    from fogeta.timetable import load_train
-    t = load_train("12301")  # towards Delhi: the other direction
-    start = datetime(2026, 12, 19, 16, 50)
-    found = stretches(t, _seen(t, start, "CNB", "NDLS", 90))
-    assert len(found) == 1 and not TrainsAhead(load_train("12302"), found, start + timedelta(days=3)).items
-    assert not TrainsAhead(load_train("12309"), found, start).items  # hasn't happened yet
-    guessed = [{**s, "observed": False} for s in _seen(t, start, "CNB", "NDLS", 90)]
-    assert stretches(t, guessed) == []
-
-
 def test_record_actuals_fills_only_observed_arrivals(tmp_path, monkeypatch):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     import record_actuals as ra
@@ -574,30 +523,6 @@ def test_record_actuals_fills_only_observed_arrivals(tmp_path, monkeypatch):
     assert ra.scored(rows) == [rows[1]]  # the last forecast, on today's timetable
     old = row("12301", scheduled_arrival="2026-12-19T09:55", actual_arrival="2026-12-19T10:13")
     assert ra.scored([old]) == []
-
-
-def test_live_forecast_uses_saved_records_of_trains_ahead(fake_rr, table, fake_weather, monkeypatch):
-    from fogeta.timetable import load_train
-    mine, other = load_train("12302"), load_train("12310")
-    now = datetime.now(IST).replace(tzinfo=None, second=0, microsecond=0)
-    # Pretend both left New Delhi a few hours ago, whatever the real time is.
-    starts = {"12302": now - timedelta(hours=5), "12310": now - timedelta(hours=7)}
-    monkeypatch.setattr(service, "service_start", lambda t, day, dep=None: starts.get(t.number, now + timedelta(days=9)))
-    monkeypatch.setattr(type(other), "runs_on", lambda self, d: True)
-    at = {p.code: p for p in mine.points}
-    late = (now - starts["12302"]).total_seconds() / 60 - at["ETW"].sched_dep
-    position = {"status": "running", "station": "ETW", "delay_min": late, "seen": []}
-    i = {p.code: p for p in other.points}
-    iso = lambda m: (starts["12310"] + timedelta(minutes=m)).isoformat(timespec="minutes")
-    seen = [{"code": "ETW", "arr": None, "dep": iso(i["ETW"].sched_dep), "observed": True},
-            {"code": "CNB", "arr": iso(i["CNB"].sched_arr + 60), "dep": None, "observed": True}]
-    for back in range(3):
-        day = (now - timedelta(days=back)).date().isoformat()
-        fake_rr.store.put(f"live:12310:{day}", {"status": "completed", "seen": seen if back == 0 else []})
-    fake_rr.calls.clear()
-    ahead = service.trains_ahead(mine, position)
-    assert [s.to_code for _, _, s in ahead.items] == ["CNB"] and ahead.items[0][2].slowed
-    assert not any("/live" in c for c in fake_rr.calls)  # saved records only: no requests spent
 
 
 def test_journey_hides_connections_slower_than_going_direct(fake_rr, table, fake_weather):
@@ -686,8 +611,10 @@ def test_trip_says_whether_you_make_the_change(table, fake_weather):
 
 
 def test_trip_legs_must_join_up(table, fake_weather):
-    code, body = get(http.trip_handler, legs=f"12301.PRYJ.CNB.{TODAY}T02:40~12313.PRYJ.NDLS.{TODAY}T05:30")
-    assert code == 400 and "ends at CNB" in body["error"]
+    o1 = _runs("12301")
+    # The second train leaves from Howrah, nowhere near Kanpur where the first one arrives.
+    code, body = get(http.trip_handler, legs=f"12301.PRYJ.CNB.{_dep('12301', 'PRYJ', o1)}~12301.HWH.ASN.{_dep('12301', 'HWH', o1)}")
+    assert code == 400 and "same town" in body["error"]  # Prayagraj is ~190 km from Kanpur
 
 
 def test_chance_of_making_a_change():
@@ -792,7 +719,8 @@ def test_watch_alerts_once_and_keeps_readings(table, fake_weather, tmp_path):
     first = len(note.sent)
     # Not due yet: nothing rechecked.
     assert watch_mod.check_watch(provider, store, note, w)["last_check"] == w["last_check"]
-    w = watch_mod.check_watch(provider, store, note, w, force=True)
+    soon = datetime.fromisoformat(legs.split(".")[3].split("~")[0]) - timedelta(hours=1)  # an hour before the first train
+    w = watch_mod.check_watch(provider, store, note, w, now=soon, force=True)
     assert len(w["readings"]) == 2
     kinds = [a["kind"] for a in note.sent]
     assert len(kinds) == len(set(kinds))  # never the same alert twice
@@ -832,3 +760,90 @@ def test_watch_api_on_aws(table, fake_weather, monkeypatch):
     r = http.watch_handler({"requestContext": {"http": {"method": "DELETE"}}, "queryStringParameters": {"id": w["id"]}}, None)
     assert r["statusCode"] == 200
     assert get(http.watch_handler, id=w["id"])[0] == 404
+
+
+# ---------- restarting from the last station really seen ----------
+
+def _position(train, start, seen, station, **k):
+    at = {p.code: p for p in train.points}
+    iso = lambda m: (start + timedelta(minutes=m)).isoformat(timespec="minutes")
+    return {"status": "running", "station": station, "where": "departed", "delay_min": 5, "updated": None,
+            "seen": [{"code": c, "observed": ok,
+                      "arr": None if a is None else iso(at[c].sched_arr + a),
+                      "dep": None if d is None else iso(at[c].sched_dep + d)} for c, a, d, ok in seen], **k}
+
+
+def test_forecast_restarts_from_the_last_observed_departure():
+    from fogeta.progress import last_observed
+    from fogeta.timetable import load_train
+    t, start = load_train("12424"), datetime(2026, 12, 18, 16, 20)
+    find = lambda seen, station="DDU", **k: last_observed(t, start, _position(t, start, seen, station, **k))
+    a = find([("CNB", 5, 14, True), ("PRYJ", 8, 30, True), ("DDU", 40, 40, False)])
+    assert (a.code, a.late_min) == ("PRYJ", 30)  # DDU is only RailRadar's estimate
+    assert find([("CNB", 5, 14, True), ("PRYJ", 8, None, True)]).code == "CNB"  # never seen leaving PRYJ
+    still = find([("CNB", 5, 14, True), ("PRYJ", 8, None, True)], station="PRYJ", where="at-station",
+                 updated="2026-12-19T00:10")
+    assert still.code == "PRYJ" and still.left == datetime(2026, 12, 19, 0, 10)  # standing there now
+    assert find([("CNB", 5, 14, False)]) is None
+    # Reported standing at a later station, though not marked observed: newer than PRYJ.
+    here = find([("PRYJ", 8, 30, True), ("DDU", 101, 110, False)], where="at-station", updated="2026-12-19T03:05")
+    assert here.code == "DDU" and here.left == datetime(2026, 12, 19, 3, 5)
+
+
+def test_early_delays_read_as_early():
+    from fogeta.cli import fmt_delay
+    assert [fmt_delay(m) for m in (-24, -3, 24, 240, -75)] == ["24m early", "on time", "24m late", "4h00m late", "1h15m early"]
+
+
+def test_ranges_grow_with_time_since_last_seen(table, fake_weather):
+    from fogeta.spread import usual_error
+    widths = [usual_error(h)[1] - usual_error(h)[0] for h in (0, 0.5, 2, 5, 10, 40)]
+    assert widths[0] == 0 and widths == sorted(widths)
+    code, body = get(http.predict_handler, train="12301", date=TODAY, at="CNB", late="95")
+    ahead = [x for x in body["stops"] if not x.get("passed")]
+    assert ahead[0]["delay_min"] == {"likely": 95, "low": 95, "high": 95}  # where it is now: no doubt
+    for x in ahead:
+        assert x["earliest"] <= x["likely"] <= x["latest"]
+    assert ahead[-1]["delay_min"]["high"] - ahead[-1]["delay_min"]["likely"] >= 70
+
+
+def test_live_forecast_recalculates_as_stations_pass(fake_rr, table, fake_weather, monkeypatch):
+    t = service._train("12301")
+    day = _running_date()
+    start = datetime.fromisoformat(f"{day}T{t.origin_dep_hhmm}")
+    seen = [("GAYA", 0, 20, True)]
+    cnb = (start + timedelta(minutes=t.points[t.index_of("CNB")].sched_arr + 200)).isoformat(timespec="minutes")
+
+    def forecast():
+        monkeypatch.setattr(service, "live_position", lambda *a: _position(t, start, seen, "ETW", updated=cnb))
+        return service.run_prediction(service.corrected(fc.OpenMeteoProvider()), "12301", day, live=True)
+    first = forecast()
+    assert first["inputs"]["at"] == "GAYA" and first["inputs"]["late"] == 20  # not RailRadar's "5 late at ETW"
+    stops = {x["code"]: x for x in first["stops"]}
+    assert stops["CNB"]["passed"] and stops["CNB"]["actual"] is None and stops["CNB"]["latest"] <= cnb
+    assert not stops["NDLS"].get("passed") and first["live"]["observed_station"] == "GAYA"
+    seen.append(("PRYJ", 90, 100, True))
+    second = forecast()
+    assert second["inputs"]["at"] == "PRYJ" and second["inputs"]["late"] == 100
+    late = lambda p: p["stops"][-1]["delay_min"]
+    assert late(second)["likely"] > late(first)["likely"]
+    assert late(second)["high"] - late(second)["likely"] < late(first)["high"] - late(first)["likely"]
+
+
+def test_change_to_another_station_in_town_takes_longer():
+    same = alerts.transfer_time("CNB", "CNB", 0)
+    across = alerts.transfer_time("CNB", "CPA", 2.2)
+    assert same == alerts.change_time("CNB")
+    assert all(a > b for a, b in zip(across, same))
+    assert alerts.transfer_time("CNB", "CPA", None)[1] > across[1]  # unknown distance: assume across town
+
+
+def test_nearby_stations(monkeypatch):
+    names = {"CNB": "Kanpur Central", "CPA": "Kanpur Anwrganj", "CPC": "Kanpur Central Goods Shed",
+             "KSJ": "Kasganj", "NDLS": "New Delhi", "DLI": "Delhi Jn", "NZM": "Hazrat Nizamuddin Jn"}
+    monkeypatch.setattr(service, "_all_station_names", lambda: names)
+    service._station_coords.cache_clear()
+    assert [s["code"] for s in service.nearby_stations("CNB")] == ["CPA"]  # not the goods shed, not Kasganj
+    assert {"DLI", "NZM"} <= {s["code"] for s in service.nearby_stations("NDLS")}  # Delhi's stations don't share a name
+    with pytest.raises(service.BadRequest):
+        service.nearby_stations("NOPE")

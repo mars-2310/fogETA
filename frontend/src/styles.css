@@ -1634,3 +1634,15 @@ main:focus { outline: none; }
 .wa-time { font-size: 0.8rem; color: var(--muted); justify-self: end; }
 .wa-title { grid-column: 1 / -1; }
 .wa-body { grid-column: 1 / -1; margin: 0; white-space: pre-line; font-size: 0.86rem; color: var(--muted); }
+
+/* ---------- next train from another station in town ---------- */
+.ts-fields { flex: 1; display: grid; gap: 0.35rem; min-width: 0; }
+.ts-near { justify-self: start; margin: 0; font-size: 0.85rem; }
+.ts-near-pick { margin: 0; }
+.ts-near-row { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
+.ts-near-row select { flex: 1 1 14rem; }
+.tc-at small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+.trip-stop { align-items: start; }
+.trip-stop .ts-dot { margin: 2.35rem 0 0; }
+.trip-stop:not(:last-child)::after { top: 3.4rem; }
+.trip-stop .ts-remove { margin-top: 1.75rem; }

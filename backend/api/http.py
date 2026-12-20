@@ -16,7 +16,7 @@ from fogeta.railradar import RailRadar, key_from_env
 
 from .cache import DynamoCachedOpenMeteo, MetarStore, RailRadarStore
 from . import watch as watch_mod
-from .service import (BadRequest, Unavailable, corrected, fog_map, journey, list_stations, list_trains, run_prediction,
+from .service import (BadRequest, Unavailable, corrected, fog_map, journey, list_stations, list_trains, nearby_stations, run_prediction,
                       search_trains, set_railradar, trip)
 
 log = logging.getLogger()
@@ -51,8 +51,10 @@ def trains(event, context):
 
 
 def stations(event, context):
-    q = (event.get("queryStringParameters") or {}).get("q", "")
-    return _resp(200, {"stations": list_stations(q)})
+    p = event.get("queryStringParameters") or {}
+    if p.get("near"):  # other stations in the same town
+        return _guard(lambda: _resp(200, {"stations": nearby_stations(p["near"])}))
+    return _resp(200, {"stations": list_stations(p.get("q", ""))})
 
 
 def journey_handler(event, context):

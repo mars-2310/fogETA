@@ -121,7 +121,6 @@ class RailRadar:
         self.key, self.store, self.timeout = key, store, timeout
         self._mem: dict[str, tuple[float, object]] = {}
         self._lock = threading.Lock()
-        self.requests_left: int | None = None  # this month, as of the last request
 
     def _request(self, path: str, params: dict | None = None, body: dict | None = None):
         url = f"{API}{path}" + (f"?{urlencode(params)}" if params else "")
@@ -142,16 +141,14 @@ class RailRadar:
             raise Unavailable(f"RailRadar answered {e.code}") from e
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise Unavailable(f"RailRadar unreachable: {e}") from e
-        if left and left.isdigit():
-            self.requests_left = int(left)
         log.info(json.dumps({"railradar": path, "requests_left_this_month": left}))
         if not body.get("success", True):
             raise NotFound(path)
         return body
 
-    def _cached(self, key: str, kind: str, fetch, ttl: float | None = None):
+    def _cached(self, key: str, kind: str, fetch):
         """Memory, then the shared store, then RailRadar. A stale copy beats no copy if RailRadar fails."""
-        now, ttl = time.time(), TTL[kind] if ttl is None else ttl
+        now, ttl = time.time(), TTL[kind]
         with self._lock:
             hit = self._mem.get(key)
         if hit and now - hit[0] < ttl:
@@ -213,7 +210,7 @@ class RailRadar:
             } for t in body["data"].get("trains", [])]
         return self._cached(f"between:{from_code}:{to_code}:{day}", "between", fetch)
 
-    def live(self, number: str, day: str, max_age: float | None = None) -> dict | None:
+    def live(self, number: str, day: str) -> dict | None:
         """Where a train that left its origin on `day` is now, from GPS shared by passengers on board.
         None if RailRadar has no position for that run."""
         def fetch():
@@ -240,18 +237,7 @@ class RailRadar:
                     "observed": r.get("provenance") == "observed",
                 } for r in d.get("route", []) if r.get("status") in ("departed", "at-station") and (r.get("actualArrival") or r.get("actualDeparture"))],
             }
-        return self._cached(f"live:{number}:{day}", "live", fetch, max_age) or None
-
-    def saved_live(self, number: str, day: str) -> tuple[float, dict] | None:
-        """(fetched_at, position) if we already have one, however old. Never makes a request."""
-        key = f"live:{number}:{day}"
-        with self._lock:
-            hit = self._mem.get(key)
-        try:
-            return hit or self.store.get(key)
-        except Exception:  # noqa: BLE001
-            log.warning("store read failed for %s", key, exc_info=True)
-            return None
+        return self._cached(f"live:{number}:{day}", "live", fetch) or None
 
     def plan(self, from_code: str, to_code: str, day: str) -> list[dict]:
         """Every sensible way from one station to another leaving on `day`: direct trains and

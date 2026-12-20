@@ -171,10 +171,12 @@ def _message(t: dict, i: int, kind: str) -> dict:
              "recovered": f"Back on track at {at} ({pct} chance)"}[kind]
     lines = [f"{x['number']} {x['name']} should reach {at} at {_hm(c['arrive']['likely'])} "
              f"({_late(c['arrive']['delay_min']['likely'])}); {y['number']} {y['name']} leaves at {_hm(c['depart']['likely'])}."]
+    if c.get("leave_from"):
+        lines.append(f"{y['number']} leaves from {c['leave_from']['name']}, {c['leave_from']['km']} km away, so you need to get across town.")
     lo, mode, hi = c["change_min"]
     gap = c["likely_min"]
     lines.append((f"That leaves {gap} min to change platforms" if gap >= 0 else f"It's likely to leave {-gap} min before you arrive")
-                 + f"; it usually takes {mode} min there ({lo} to {hi}).")
+                 + f"; it usually takes {mode} min ({lo} to {hi}).")
     if c["confidence"] == "patchy":
         lines.append(f"{x['number']} last reported its position {c['silent_min']} min ago, so it may be later still.")
     elif c["confidence"] == "forecast":

@@ -45,6 +45,20 @@ def change_time(code: str, pace: str = "normal") -> tuple[int, int, int]:
     return lo, mode, hi
 
 
+ACROSS_TOWN_KM = 6  # when we don't know how far apart two stations are
+
+
+def transfer_time(from_code: str, to_code: str, km: float | None, pace: str = "normal") -> tuple[int, int, int]:
+    """Minutes from getting off one train to boarding the next. At the same station, just the
+    platform change. At another station in the same city, add the trip across town (auto or
+    taxi; roads are about 1.4x the straight line, slow in fog and traffic)."""
+    lo, mode, hi = change_time(to_code, pace)
+    if from_code == to_code:
+        return lo, mode, hi
+    km = ACROSS_TOWN_KM if km is None else km
+    return round(lo + 5 + 2 * km), round(mode + 8 + 4 * km), round(hi + 15 + 8 * km)
+
+
 def silence(updated: str | None, now: datetime) -> float | None:
     """Minutes since the train last reported its position (None: not tracked)."""
     if not updated:

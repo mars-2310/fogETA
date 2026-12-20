@@ -65,7 +65,7 @@ The limits for 75, 60, 50 and 30 km/h and the 180 m threshold are Northern Railw
 | Automatic block, < 180 m: share run on double yellow (30 km/h) | 10% | 25% | 50% |
 | Any section, < 50 m | 35 km/h | 25 km/h | 15 km/h |
 | Forecast visibility multiplier | ×1.4 | ×1.0 | ×0.7 |
-| Recovery when late (share of running time) | 7% | 5% | 3% |
+| Recovery when late (share of running time) | 5% | 2% | 0% |
 | Minimum dwell when late | 2 min | 2 min | 2 min |
 
 ### Known limits (say these in the writeup)
