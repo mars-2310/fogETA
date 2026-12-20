@@ -213,7 +213,7 @@ Visible keyboard focus, focus moves to content on page change, live regions for 
 | SAM template | Valid against the current CloudFormation schema |
 | React app | Built, type-checks; tested in a headless browser on desktop and mobile with the test fog night |
 | Real Open-Meteo forecast | Works (~3 s for a new route). On 18 Dec it badly missed fog forming at Varanasi, Lucknow and Patna, so it's now corrected with live airport reports |
-| Validation | 18 Dec forecasts for all 20 trains saved in `validation/`; actual arrivals to fill in from NTES |
+| Validation | 18 Dec forecasts for all 20 trains and their actual arrivals saved in `data/history.db` |
 | AWS deploy + Bedrock call | **Not yet done** |
 
 ## 10. Next steps

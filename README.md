@@ -232,7 +232,7 @@ coarse (about 25 km grid) and fog is hard to forecast, which is why the output i
 ## Checking the forecasts against reality
 
 ```bash
-python scripts/record_forecasts.py      # saves today's forecasts to validation/
+python scripts/record_forecasts.py      # saves today's forecasts to data/history.db
 ```
 
 Record before the trains leave. Next day, fill in the actual arrivals and score the forecasts:
@@ -242,7 +242,11 @@ python scripts/record_actuals.py    # 1 RailRadar request per finished run, save
 python scripts/measure_spread.py    # no requests: how far off are we, by hours ahead?
 ```
 
-Only arrivals someone on board reported are used; look the others up on NTES by hand.
+Only arrivals someone on board reported are used. Look the others up on NTES and add them with
+`record_actuals.py --set TRAIN DATE STATION ARRIVED`.
+
+The history is one SQLite file (no server, nothing to install). Each arrival is stored once per run,
+and full forecasts are compressed. It's git-ignored, so back it up yourself.
 
 **First night (18 Dec, 12 runs):** we forecast 0 minutes for every train, and the average error was
 50 minutes, the same as assuming every train runs on time. The five eastbound trains scored
@@ -278,40 +282,29 @@ What gets created (`template.yaml`, AWS SAM):
 | `WatchTickFunction` (EventBridge Scheduler, every 10 min) | rechecks every active watch and decides whether to alert |
 | `AlertsTopic` (SNS) | alert emails, one filtered subscription per watch |
 | `ForecastTable` (DynamoDB) | caches Open-Meteo forecasts per ~25 km grid cell; fresh for 1 h, expires after 6 h |
-| `AgentFunction` + function URL | `POST {"question": "..."}`: Strands agent on Amazon Bedrock with `find_trains` and `predict_delay` tools |
-
-The agent has its own function URL rather than an API Gateway route because agent replies can
-take longer than API Gateway's 30-second limit.
 
 ### Steps
 
 1. **Install tools:** AWS CLI (run `aws configure` with your keys) and AWS SAM CLI.
-2. **Turn on the model:** in the Bedrock console, in the region you'll deploy to (Mumbai,
-   `ap-south-1`, is closest), request access to Anthropic Claude Sonnet 4.6. The template's
-   default `ModelId` is the global inference profile `global.anthropic.claude-sonnet-4-6`. If
-   your region can't use it, deploy with `--parameter-overrides BedrockRegion=us-east-1`, or
-   pick another model you have access to with `ModelId=...`.
-3. **Build:** `sam build`. If it complains about the Python version or a binary package,
+2. **Build:** `sam build`. If it complains about the Python version or a binary package,
    use `sam build --use-container` (needs Docker).
-4. **Deploy:** `sam deploy --guided`. Stack name `fogeta`, region `ap-south-1`. When asked
-   whether it's OK that `AgentFunction` has no authentication, answer `y`.
-   Pass `AppUrl=https://your-amplify-url` so alert emails link back to the trip.
-5. **Try it** with the URLs printed under Outputs:
+3. **Deploy:** `sam deploy --guided`. Stack name `fogeta`; we use Sydney (`ap-southeast-2`), the
+   only region our account allows. Pass `RailRadarApiKey=...` and, once the web app is hosted,
+   `AppUrl=https://your-amplify-url` so alert emails link back to the trip.
+4. **Try it** with the URLs printed under Outputs:
 
 ```bash
 curl "$API_URL/trains?q=kanpur"
 curl "$API_URL/predict?train=12301&date=2026-12-19"
-curl -X POST "$AGENT_URL" -H 'content-type: application/json' \
-  -d '{"question": "I board 12301 at Kanpur tomorrow morning. When should I leave for the station?"}'
 ```
 
-**Cost and safety:** the agent URL is public, and every question is a paid Bedrock call. Set an
-AWS budget alert, and run `sam delete` once judging is over.
+**Cost:** a few cents for a demo (Lambda, DynamoDB on demand, a 10-minute schedule). Set an AWS
+budget alert, and run `sam delete` once judging is over.
 
 ## Tests
 
 ```bash
-pip install pytest moto boto3 strands-agents
+pip install pytest moto boto3
 pytest -q tests
 ```
 
@@ -329,13 +322,13 @@ backend/fogeta/spread.py      how wide the range should be, from measured errors
 backend/fogeta/observed.py    live airport reports and the forecast correction
 backend/fogeta/railradar.py   every train in India on demand (RailRadar client, cached)
 backend/fogeta/cli.py         command line and JSON output
-backend/api/service.py        input checks + prediction shared by API and agent
+backend/api/service.py        input checks, predictions, journeys and trips
 backend/api/http.py           Lambda handlers for /trains and /predict
 backend/api/cache.py          DynamoDB forecast cache
-backend/api/agent.py          Strands agent and its tools
 backend/data/trains/          prepared routes
 template.yaml                 AWS SAM template
 scripts/prepare_trains.py     build route files from DataMeet
+scripts/history.py            the forecast history database (SQLite)
 scripts/record_actuals.py     fill in actual arrivals and score the forecasts
 scripts/measure_spread.py     measure forecast errors by hours ahead
 scripts/record_forecasts.py   save forecasts for checking against actual delays

@@ -22,7 +22,6 @@ os.environ.setdefault("AWS_ACCESS_KEY_ID", "test")
 os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "test")
 os.environ["FORECAST_TABLE"] = "forecast-test"
 
-from api import agent as agent_mod  # noqa: E402
 from api import http  # noqa: E402
 from api.service import IST  # noqa: E402
 import fogeta.forecast as fc  # noqa: E402
@@ -132,44 +131,6 @@ def test_weather_outage_returns_502(table, monkeypatch):
     monkeypatch.setattr(fc.urllib.request, "urlopen", down)
     code, body = get(http.predict_handler, train="12004", date=TODAY)
     assert code == 502
-
-
-def test_agent_tools(table, fake_weather):
-    found = agent_mod.find_trains(query="Kanpur")
-    assert any(t["number"] == "12301" for t in found["trains"])
-    out = agent_mod.predict_delay(train_number="12301", date=TODAY)
-    assert "error" not in out and out["stops"][-1]["code"] == "NDLS" and out["fog_sections"]
-    live = agent_mod.predict_delay(train_number="12301", date=TODAY, current_station="CNB", late_minutes=95)
-    assert live["mode"] == "live"
-    assert "error" in agent_mod.predict_delay(train_number="12345")
-
-
-def test_agent_handler_validation():
-    r = agent_mod.handler({"body": "{}"}, None)
-    assert r["statusCode"] == 400
-    r = agent_mod.handler({"body": "not json"}, None)
-    assert r["statusCode"] == 400
-    r = agent_mod.handler({"body": json.dumps({"question": "x" * 1001})}, None)
-    assert r["statusCode"] == 400
-
-
-def test_agent_history_is_cleaned(monkeypatch):
-    seen = {}
-
-    class FakeAgent:
-        def __init__(self, **kw):
-            seen.update(kw)
-
-        def __call__(self, q):
-            return "ok"
-
-    monkeypatch.setattr(agent_mod, "Agent", FakeAgent)
-    monkeypatch.setattr(agent_mod, "_model", lambda: None)
-    hist = [{"role": "assistant", "text": "hi"}, {"role": "user", "text": "a"},
-            {"role": "assistant", "text": "b"}, {"role": "system", "text": "evil"}, {"role": "user", "text": "dangling"}]
-    assert agent_mod.ask("q", hist) == "ok"
-    assert [m["role"] for m in seen["messages"]] == ["user", "assistant"]
-    assert "IST" in seen["system_prompt"]
 
 
 def test_stations_search():
@@ -847,3 +808,23 @@ def test_nearby_stations(monkeypatch):
     assert {"DLI", "NZM"} <= {s["code"] for s in service.nearby_stations("NDLS")}  # Delhi's stations don't share a name
     with pytest.raises(service.BadRequest):
         service.nearby_stations("NOPE")
+
+
+def test_forecast_history(tmp_path):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from history import History
+    row = {"train": "12301", "origin_date": "2026-12-18", "recorded_at": "2026-12-18T21:27", "name": "Rajdhani",
+           "destination": "NDLS", "scheduled_arrival": "2026-12-19T10:05", "likely_arrival": "2026-12-19T10:05",
+           "delay_likely_min": 0, "delay_low_min": 0, "delay_high_min": 0, "worst_fog_section": "",
+           "airports_used": 6, "notes": ""}
+    with History(tmp_path / "h.db") as h:
+        h.add_forecast(row, {"stops": [1, 2]})
+        h.add_forecast(row, {"stops": [1, 2, 3]})  # same minute: replaced, not doubled
+        h.add_forecast({**row, "recorded_at": "2026-12-19T00:45"})
+        assert [r["actual_arrival"] for r in h.forecasts()] == [None, None]
+        assert h.add_arrival("12301", "2026-12-18", "NDLS", "2026-12-19T10:13")
+        assert not h.add_arrival("12301", "2026-12-18", "NDLS", "2026-12-19T11:00")  # never overwritten
+    with History(tmp_path / "h.db") as h:
+        assert [r["actual_arrival"] for r in h.forecasts()] == ["2026-12-19T10:13"] * 2  # one arrival, both forecasts
+        assert h.detail("12301", "2026-12-18", "2026-12-18T21:27") == {"stops": [1, 2, 3]}
+        assert h.detail("12301", "2026-12-18", "2026-12-19T00:45") is None

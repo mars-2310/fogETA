@@ -1,4 +1,4 @@
-"""Shared logic for the HTTP API and the agent tools."""
+"""Shared logic for the HTTP API and the scheduled watch checks."""
 from __future__ import annotations
 
 import logging

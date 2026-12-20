@@ -1,15 +1,15 @@
-"""Fill in actual arrivals in validation/log.csv from RailRadar, then score the forecasts.
+"""Add actual arrivals to data/history.db from RailRadar, then score the forecasts.
 
     python scripts/record_actuals.py                    # trains due in over 45 minutes ago
     python scripts/record_actuals.py --max-requests 10  # spend at most 10 requests
     python scripts/record_actuals.py --score-only       # no requests
+    python scripts/record_actuals.py --set 12394 2026-12-18 RJPB 2026-12-19T10:40  # by hand, e.g. from NTES
 
 One request per finished run, kept in .cache/railradar/raw_live/ so it's never paid for twice.
 Only arrivals RailRadar marks as observed are used; its own estimates would just echo the
-timetable. A cell that's already filled in is never changed.
+timetable. An arrival already recorded is never changed.
 """
 import argparse
-import csv
 import json
 import sys
 from datetime import datetime, timedelta
@@ -23,8 +23,8 @@ from api.service import IST  # noqa: E402
 from fogeta.engine import service_start  # noqa: E402
 from fogeta.timetable import load_train  # noqa: E402
 from fogeta.railradar import NotFound, RailRadar, Unavailable, key_from_env  # noqa: E402
+from history import History  # noqa: E402
 
-LOG = ROOT / "validation" / "log.csv"
 RAW = ROOT / ".cache" / "railradar" / "raw_live"
 GRACE = timedelta(minutes=45)
 
@@ -50,7 +50,7 @@ def fetch(client, number: str, day: str) -> dict:
 
 
 def fill(rows: list[dict], client, max_requests: int, now: datetime) -> int:
-    """Fill empty actual_arrival cells. Returns the number of requests made."""
+    """Fill in missing actual_arrival values. Returns the number of requests made."""
     used, bodies = 0, {}
     for r in rows:
         if r["actual_arrival"] or datetime.fromisoformat(r["scheduled_arrival"]) + GRACE > now:
@@ -122,21 +122,31 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-requests", type=int, default=20)
     ap.add_argument("--score-only", action="store_true")
+    ap.add_argument("--set", nargs=4, metavar=("TRAIN", "DATE", "STATION", "ARRIVED"),
+                    help="record an arrival by hand; DATE is when it left its origin")
     a = ap.parse_args()
-    with LOG.open(newline="") as f:
-        reader = csv.DictReader(f)
-        columns, rows = reader.fieldnames, list(reader)
-    if not a.score_only:
-        key = key_from_env(ROOT)
-        if not key:
-            sys.exit("No RAILRADAR_API_KEY in .env")
-        used = fill(rows, RailRadar(key, None), a.max_requests, datetime.now(IST).replace(tzinfo=None))
-        with LOG.open("w", newline="") as f:
-            w = csv.DictWriter(f, columns)
-            w.writeheader()
-            w.writerows(rows)
-        print(f"{used} RailRadar requests used.")
-    report(rows)
+    with History() as history:
+        if a.set:
+            train, day, station, arrived = a.set
+            try:
+                datetime.strptime(day, "%Y-%m-%d")
+                arrived = datetime.strptime(arrived, "%Y-%m-%dT%H:%M").strftime("%Y-%m-%dT%H:%M")
+            except ValueError:
+                sys.exit("DATE must be YYYY-MM-DD and ARRIVED must be YYYY-MM-DDTHH:MM")
+            new = history.add_arrival(train, day, station.upper(), arrived)
+            print("Saved." if new else "Already recorded; left as it was.")
+            return
+        rows = history.forecasts()
+        if not a.score_only:
+            key = key_from_env(ROOT)
+            if not key:
+                sys.exit("No RAILRADAR_API_KEY in .env")
+            used = fill(rows, RailRadar(key, None), a.max_requests, datetime.now(IST).replace(tzinfo=None))
+            for r in rows:
+                if r["actual_arrival"]:
+                    history.add_arrival(r["train"], r["origin_date"], r["destination"], r["actual_arrival"])
+            print(f"{used} RailRadar requests used.")
+        report(rows)
 
 
 if __name__ == "__main__":

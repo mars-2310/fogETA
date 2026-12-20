@@ -3,10 +3,6 @@ Transform: AWS::Serverless-2016-10-31
 Description: FogETA - fog delay forecasts for Indian Railways trains
 
 Parameters:
-  ModelId:
-    Type: String
-    Default: global.anthropic.claude-sonnet-4-6
-    Description: Bedrock model or inference profile ID for the assistant (enable access to it in the Bedrock console first)
   RailRadarApiKey:
     Type: String
     NoEcho: true
@@ -16,13 +12,6 @@ Parameters:
     Type: String
     Default: ""
     Description: Where the web app is hosted (for links in alert emails), e.g. https://main.xxxx.amplifyapp.com
-  BedrockRegion:
-    Type: String
-    Default: ""
-    Description: Region to call Bedrock in. Empty means the stack's own region.
-
-Conditions:
-  UseStackRegion: !Equals [!Ref BedrockRegion, ""]
 
 Globals:
   Function:
@@ -208,51 +197,10 @@ Resources:
             Path: /fogmap
             Method: GET
 
-  AgentFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      Handler: api.agent.handler
-      MemorySize: 1024
-      Timeout: 120
-      Environment:
-        Variables:
-          FORECAST_TABLE: !Ref ForecastTable
-          RAILRADAR_API_KEY: !Ref RailRadarApiKey
-          MODEL_ID: !Ref ModelId
-          BEDROCK_REGION: !If [UseStackRegion, !Ref AWS::Region, !Ref BedrockRegion]
-      FunctionUrlConfig:
-        AuthType: NONE
-        Cors:
-          AllowOrigins: ["*"]
-          AllowMethods: [POST]
-          AllowHeaders: [content-type]
-      Policies:
-        - DynamoDBCrudPolicy:
-            TableName: !Ref ForecastTable
-        - Statement:
-            - Effect: Allow
-              Action:
-                - bedrock:InvokeModel
-                - bedrock:InvokeModelWithResponseStream
-              Resource: "*"
-
-  # Since Oct 2025 a public function URL needs lambda:InvokeFunction as well as
-  # lambda:InvokeFunctionUrl. SAM adds the latter; add the former explicitly.
-  AgentUrlInvokePermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref AgentFunction
-      Action: lambda:InvokeFunction
-      Principal: "*"
-      InvokedViaFunctionUrl: true
-
 Outputs:
   ApiUrl:
     Description: Base URL for GET /trains and GET /predict
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
-  AgentUrl:
-    Description: POST questions here
-    Value: !GetAtt AgentFunctionUrl.FunctionUrl
   AlertsTopicArn:
     Value: !Ref AlertsTopic
   ForecastTableName:
